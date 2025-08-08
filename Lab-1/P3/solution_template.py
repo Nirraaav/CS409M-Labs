@@ -59,16 +59,13 @@ for level in range(100):
     def has_zero_byte(cipher: bytes) -> bool:
         return any(b == 0x00 for b in cipher)
 
-    # If a ciphertext contains 0x00, it's random.
     if has_zero_byte(c1_bytes):
-        guess = 2  # c2 is the real encryption
+        guess = 2 
     elif has_zero_byte(c2_bytes):
-        guess = 1  # c1 is the real encryption
+        guess = 1
     else:
-        # Both are clean, can't tell — guess randomly (but this is rare)
         guess = 1
 
-    # guess = 2 # TODO: Set guess to 1 or 2 accordingly if you think the correct answer is c1 vs. c2 respectively
     # ===== YOUR CODE ABOVE =====
 
     sendline(f"c{guess}")
