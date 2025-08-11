@@ -1,0 +1,76 @@
+\section{Problem 3: Faulty One-Time Pad Distinguishing Attack}
+
+This challenge was about a remote server running a flawed version of one-time pad (OTP) encryption. The twist was that the encryption key bytes were drawn uniformly from \texttt{0x01} to \texttt{0xFF} (instead of \texttt{0x00} to \texttt{0xFF}). \\
+
+The server offered me the following game:
+\begin{enumerate}[topsep=4pt]
+    \item I send a hex-encoded string of my choice.
+    \item The server encrypts it using a freshly generated random key (with the above restriction).
+    \item The server also encrypts a completely random string of the same length.
+    \item The two ciphertexts are shown in random order (\texttt{c1} and \texttt{c2}).
+    \item I must guess which one corresponds to my original string.
+\end{enumerate}
+
+If I correctly guess 100 times in a row, I get the flag.
+
+\subsection{Weakness in Bob's Scheme}
+In a normal OTP, the key bytes are uniformly random over the full byte range \([\texttt{0x00}, \texttt{0xFF}]\), so the ciphertext of any fixed plaintext is indistinguishable from random.  \\
+
+Here, because Bob never uses \texttt{0x00} as a key byte:
+\begin{itemize}
+    \item If my plaintext has a byte \texttt{0x00}, the ciphertext byte will \textbf{never} be \texttt{0x00} in my encryption.
+    \item For a random plaintext, there's a chance it contains bytes equal to the key bytes, producing a \texttt{0x00} in the ciphertext.
+\end{itemize}
+
+This is a distinguishing property: if I see a zero byte in a ciphertext, I know it \emph{cannot} be the encryption of my chosen plaintext (if my plaintext was all zeros).
+
+\subsection{Attack Strategy}
+I chose my plaintext as 10,000 zero bytes:
+\begin{lstlisting}[language=Python]
+plaintext_bytes = b"\x00" * 10000
+payload = plaintext_bytes.hex()
+\end{lstlisting}
+
+Why?
+\begin{itemize}
+    \item If the ciphertext is for my chosen plaintext, \textbf{no byte will ever be 0x00}.
+    \item If the ciphertext is for the random plaintext, some positions will match the key, producing \texttt{0x00} bytes with probability $\frac{1}{255}$ per byte.
+\end{itemize}
+
+Thus:
+\begin{itemize}
+    \item If \texttt{c1} contains a \texttt{0x00} byte, it must be the random string → my plaintext is \texttt{c2}.
+    \item If \texttt{c2} contains a \texttt{0x00} byte, it must be the random string → my plaintext is \texttt{c1}.
+    \item If neither contains \texttt{0x00} (rare), guess arbitrarily.
+\end{itemize}
+
+\subsection{Exploit Code}
+The provided template handled server interaction via \texttt{pwntools}. I just had to fill in the decision logic:
+\begin{lstlisting}[language=Python, caption={Distinguishing my plaintext's ciphertext from random}]
+def has_zero_byte(cipher: bytes) -> bool:
+    return any(b == 0x00 for b in cipher)
+
+if has_zero_byte(c1_bytes):
+    guess = 2
+elif has_zero_byte(c2_bytes):
+    guess = 1
+else:
+    guess = 1
+\end{lstlisting}
+
+\subsection{Execution and Results}
+When I ran the script, the detection was near perfect - the rare "both have no zero bytes" case just defaulted to guessing \texttt{c1}, and the probability of failing 100 consecutive trials was negligible.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{P3/Images/output.png}
+    \caption{Output at the end of 100 correct guesses}
+\end{figure}
+
+After 100 correct guesses in a row, the server returned the flag:
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{y0u\_h4d\_fu11\_4dv4nt4g3\}}}}
+\end{center}
+
+\clearpage

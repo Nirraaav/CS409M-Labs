@@ -1,0 +1,209 @@
+\section{Problem 1: Two-Time Pad}
+
+This challenge revolved around the insecurity of reusing a one-time pad key for multiple messages. I was given two files -- \texttt{ciphertext1.enc} \& \texttt{ciphertext2.enc}. The task was to recover a flag starting with \texttt{cs409m\{} from these ciphertexts. Both messages were encrypted with the same OTP key, a scenario known as a ``two-time padding''. \\
+
+The hint in the challenge statement explained that reusing an OTP key allows us to XOR the two ciphertexts and directly get the XOR of the two plaintexts. Since one plaintext was an English sentence, I decided to use basic language redundancy and crib-dragging (guessing parts of one plaintext) techniques to recover both messages. \\
+
+% \subsection{Understanding the Vulnerability}
+The math behind it is straightforward. If
+\[
+C_1 = P_1 \oplus K, \quad C_2 = P_2 \oplus K
+\]
+then
+\[
+C_1 \oplus C_2 = P_1 \oplus P_2
+\]
+
+This means that once I XOR the two ciphertexts, I no longer need the key to get useful information, as I can directly see how the plaintexts differ. \\
+
+So my plan was:
+\begin{enumerate}[label=\arabic*.,topsep=4pt]
+    \item Read both ciphertexts and ensure they are the same length.
+    \item XOR them to get \(P_1 \oplus P_2\).
+    \item Use the known flag prefix \texttt{cs409m\{} as a crib to reveal the start of the English sentence.
+    \item Use crib-dragging to progressively reveal both.
+    \item Recover the key from the known plaintext-ciphertext pair and decrypt completely.
+\end{enumerate}
+
+\clearpage
+
+I wrote the following Python script to start the attack:
+
+\begin{lstlisting}[language=Python, caption={My attack script}]
+from Crypto.Util.strxor import strxor
+import string
+
+def pretty(bs):
+    try:
+        return bs.decode('utf-8')
+    except:
+        return repr(bs)
+
+with open("ciphertext1.enc","rb") as f:
+    c1 = f.read().strip()
+with open("ciphertext2.enc","rb") as f:
+    c2 = f.read().strip()
+
+assert(len(c1) == len(c2))
+
+xored = strxor(c1, c2)   # FLAG xor MESG
+
+# flag_prefix = b"cs409m{one_time_pad_key_reuse_compromises_security!!}"
+flag_prefix = b"cs409m{"
+k = len(flag_prefix)
+
+print("FLAG prefix (known):", flag_prefix)
+mesg_prefix = strxor(xored[:k], flag_prefix)
+print("MESG prefix:", pretty(mesg_prefix))
+
+# msg_prefix1 = b"Cryptanalysis frequently involves statistical attack" 
+msg_prefix1 = b""
+k1 = len(msg_prefix1)
+ans = strxor(xored[:k1], msg_prefix1)
+print("ans prefix:", pretty(ans))
+
+for i in range(0, 26):
+    char = chr(i + ord('a'))
+    msg_prefix = msg_prefix1 + char.encode()
+    k1 = len(msg_prefix)
+    ans = strxor(xored[:k1], msg_prefix)
+    print(f"Trying '{char}': ans prefix = {pretty(ans)}")
+\end{lstlisting}
+
+When I ran this, the start of the English message became visible. \\
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{screenshot_prefix.png}
+%     \caption{Recovering the English message prefix from the known flag start.}
+% \end{figure}
+
+At this point, I had a few letters of the English message. They looked like they might start with \texttt{Cryptan...}, which immediately made me think of the word "Cryptanalysis". I confirmed this by trying each letter from \texttt{a} to \texttt{z} at the next position and checking which resulted in a sensible flag fragment, After which I found that:
+\begin{enumerate}[topsep=4pt]
+    \item Guessing "Cryptan" matched both sides perfectly.
+    \item Looking up words starting with "Cryptan" \href{https://www.thefreedictionary.com/words-that-start-with-cryptan}{here} gave me "Cryptanalysis" as a valid candidate.
+    \item Extending the guess in my script revealed more and more of the flag.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-1.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 1).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-2.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 2).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-3.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 3).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-4.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 4).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-5.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 5).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-6.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 6).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-7.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 7).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-8.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 8).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-9.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 9).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-10.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 10).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-11.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 11).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-12.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 12).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-13.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 13).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-14.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 14).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-15.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 15).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-16.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 16).}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{P1/Images/image-17.png}
+    \caption{Testing letter-by-letter guesses in the crib-dragging process (Step 17).}
+\end{figure}
+
+Once I had a long enough guess for the English sentence, I could decrypt the rest was trivially. The final recovered flag was:
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{one\_time\_pad\_key\_reuse\_compromises\_security!!\}}}}
+\end{center}
+\vspace{3mm}
+and the key was:
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{Cryptanalysis frequently involves statistical attacks}}}
+\end{center}
+
+\clearpage
+
+
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{screenshot_flag.png}
+%     \caption{Final recovered flag.}
+% \end{figure}

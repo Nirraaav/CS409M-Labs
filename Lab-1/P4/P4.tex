@@ -1,0 +1,93 @@
+\section{Problem 4: Fixing the Fault}
+
+In this challenge, we were told that the key was generated exactly like in the previous problem,
+uniformly sampling bytes from \([\texttt{0x00}, \texttt{0xFF}]\), but instead of making the same security mistake, Alice and Bob changed their encryption algorithm to work in \textbf{base-255} rather than base-$256$. \\
+
+The problem statement described:
+\begin{enumerate}[topsep=3mm]
+    \item Interpreting the plaintext as a big base-$256$ integer.
+    \item Converting that integer to base-$255$ digits.
+    \item Adding each key byte (minus $1$) to each base-$255$ digit, modulo $255$.
+    \item Converting the result back from base-$255$ to base-$256$.
+\end{enumerate}
+
+They claimed this was now perfectly secure. The task was to decrypt the given ciphertext using the provided keystream. \\
+
+% \subsection{Understanding the Scheme}
+Let’s break down the encryption process more concretely:
+\[
+m \xrightarrow{\text{base-256}} (m_1, m_2, \dots) \xrightarrow{\text{base-255}} (p_1, p_2, \dots)
+\]
+Then, for each $i$:
+\[
+c_i = (p_i + k_i - 1) \bmod 255
+\]
+where $k_i \in [1, 255]$ is a byte from the key. Finally, the $c_i$ values (base-255) are concatenated back into one big integer, then converted back to base-256 for the final ciphertext file.
+
+Given:
+\begin{itemize}[topsep=3mm]
+    \item \texttt{keyfile} (the key bytes in base-256 form).
+    \item \texttt{ciphertext.enc} (the ciphertext bytes).
+\end{itemize}
+We can reverse the steps:
+\begin{enumerate}[topsep=3mm]
+    \item Read ciphertext, convert to integer, then to base-255 digits $l_i$.
+    \item Read key, convert to integer, then to \texttt{key\_digits} = $(k_i - 1)$.
+    \item Undo the encryption:
+    \[
+    p_i = (l_i - (k_i - 1)) \bmod 255
+    \]
+    \item Convert $p_i$ digits back from base-255 into a big integer.
+    \item Convert big integer back into base-256 bytes, giving us the plaintext.
+\end{enumerate}
+
+The given script performs these steps:
+
+\begin{lstlisting}[language=Python, caption={Decryption script for base-255 OTP}]
+from Crypto.Util.number import *
+
+# Read and prepare key
+with open('keyfile', 'rb') as f:
+    key = f.read().strip()
+    key = bytes_to_long(key)
+
+# Read and prepare ciphertext
+with open('ciphertext.enc', 'rb') as f:
+    ciphertext = f.read().strip()
+    ciphertext = bytes_to_long(ciphertext)
+
+# Convert ciphertext integer to base-255
+l = []
+while ciphertext > 0:
+    l.append(ciphertext % 255)
+    ciphertext //= 255
+l.reverse()
+
+# Convert key integer to base-256, adjust to base-255 key digits
+p = []
+while key > 0:
+    p.append(key % 256 - 1)
+    key //= 256
+p.reverse()
+
+# Undo encryption
+m = []
+for i in range(len(l)):
+    m.append((l[i] - p[i % len(p)]) % 255)
+
+# Convert back to base-256
+num = 0
+for i in range(len(m)):
+    num = num * 255 + m[i]
+
+print(long_to_bytes(num))
+\end{lstlisting}
+
+The idea here is that because the scheme operates in base-255 for both message and key,  
+and the key bytes cover all values from 1 to 255, the transformation $p_i \mapsto (p_i + k_i - 1) \bmod 255$ is a simple modular addition with a uniformly random number in $[0, 254]$. This is perfectly secure in the Shannon's world, since each ciphertext digit is uniformly distributed regardless of the plaintext digit. The decryption simply subtracts $(k_i - 1)$ modulo 255, restoring the original $p_i$ sequence. \\
+
+Running the code prints the flag directly:
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{r4d1x\_ch4ng1ng\_f0r\_th3\_w1n\}}}}
+\end{center}
