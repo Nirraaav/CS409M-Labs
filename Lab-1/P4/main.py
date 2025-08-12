@@ -16,13 +16,13 @@ l.reverse()
 
 p = []
 while key > 0:
-	p.append(key % 256 - 1)
+	p.append(key % 256)
 	key //= 256
 p.reverse()
 
 m = []
 for i in range(len(l)):
-	m.append((l[i] - p[i % len(p)]) % 255)
+	m.append((l[i] - p[i % len(p)] + 1) % 255)
 
 num = 0
 for i in range(len(m)):
