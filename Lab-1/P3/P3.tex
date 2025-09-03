@@ -13,7 +13,7 @@ The server offered me the following game:
 
 If I correctly guess 100 times in a row, I get the flag.
 
-\subsection{Weakness in Bob's Scheme}
+\subsection{Explanation of Weakness in the scheme}
 In a normal OTP, the key bytes are uniformly random over the full byte range \([\texttt{0x00}, \texttt{0xFF}]\), so the ciphertext of any fixed plaintext is indistinguishable from random.  \\
 
 Here, because Bob never uses \texttt{0x00} as a key byte:
@@ -22,9 +22,8 @@ Here, because Bob never uses \texttt{0x00} as a key byte:
     \item For a random plaintext, there's a chance it contains bytes equal to the key bytes, producing a \texttt{0x00} in the ciphertext.
 \end{itemize}
 
-This is a distinguishing property: if I see a zero byte in a ciphertext, I know it \emph{cannot} be the encryption of my chosen plaintext (if my plaintext was all zeros).
+This is a distinguishing property: if I see a zero byte in a ciphertext, I know it \emph{cannot} be the encryption of my chosen plaintext (if my plaintext was all zeros). \\
 
-\subsection{Attack Strategy}
 I chose my plaintext as 10,000 zero bytes:
 \begin{lstlisting}[language=Python]
 plaintext_bytes = b"\x00" * 10000
@@ -44,7 +43,6 @@ Thus:
     \item If neither contains \texttt{0x00} (rare), guess arbitrarily.
 \end{itemize}
 
-\subsection{Exploit Code}
 The provided template handled server interaction via \texttt{pwntools}. I just had to fill in the decision logic:
 \begin{lstlisting}[language=Python, caption={Distinguishing my plaintext's ciphertext from random}]
 def has_zero_byte(cipher: bytes) -> bool:
@@ -58,7 +56,6 @@ else:
     guess = 1
 \end{lstlisting}
 
-\subsection{Execution and Results}
 When I ran the script, the detection was near perfect - the rare "both have no zero bytes" case just defaulted to guessing \texttt{c1}, and the probability of failing 100 consecutive trials was negligible.
 
 \begin{figure}[H]

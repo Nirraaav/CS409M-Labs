@@ -1,8 +1,7 @@
 \section{Problem 2: One-Time Pad over Groups}
 
-This challenge had an encrypted ciphertext file \texttt{ciphertext.enc} and the Python source code of the encryption scheme. The encryption process was \textbf{not standard}, instead it used a custom key generation method based on a small integer seed. The main vulnerability came from the fact that the seed space was only $128$ possible values (0 to $127$), which is trivially brute-forcible.
+This challenge had an encrypted ciphertext file \texttt{ciphertext.enc} and the Python source code of the encryption scheme. The encryption process was \textbf{not standard}, instead it used a custom key generation method based on a small integer seed. The main vulnerability came from the fact that the seed space was only $128$ possible values (0 to $127$), which is trivially brute-forcible. \\
 
-\subsection{How the Encryption Works}
 From the provided \texttt{gen\_key} function:
 \begin{enumerate}[topsep=4pt]
     \item The key starts as a single byte equal to the seed.
@@ -12,7 +11,7 @@ From the provided \texttt{gen\_key} function:
 
 The decryption function then subtracts the key bytes from the ciphertext bytes $(\bmod 128)$.
 
-\subsection{Vulnerability}
+\subsection*{Vulnerability in the encryption scheme}
 Even though SHA-$256$ is cryptographically secure, the \textbf{seed space is extremely small} (just $128$ possible values).  
 This means I can simply:
 \begin{enumerate}[topsep=4pt]
@@ -20,10 +19,8 @@ This means I can simply:
     \item Generate the corresponding key.
     \item Decrypt the ciphertext and check for human-readable plaintext.
 \end{enumerate}
-This brute-force attack is very fast due to the small key space.
 
-\subsection{Attack Implementation}
-Here’s the Python script I used for the brute-force:
+This brute-force attack is very fast due to the small key space. Here’s the Python script I used for the brute-force:
 
 \begin{lstlisting}[language=Python, caption={Brute-forcing the seed}]
 import hashlib
@@ -46,7 +43,6 @@ for i in range(128):
     print(real[i])
 \end{lstlisting}
 
-\subsection{Execution and Output}
 When I ran the script, I scanned all $128$ seeds. The correct seed revealed a plaintext, which was a phrase in english related to the problem statement.
 
 \begin{figure}[H]
