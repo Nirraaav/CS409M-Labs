@@ -1,0 +1,132 @@
+\section{Challenge 3: The Catastrophic Equality}
+
+We see that the server has a critical vulnerability: when using AES in Cipher Block Chaining (CBC) mode, it reuses the secret encryption key as the Initialization Vector (IV). Our objective is to submit a ciphertext that decrypts to a string containing \texttt{admin=true}. The server provides two main functionalities:
+\begin{enumerate}
+    \item \textbf{Encrypt Oracle}: We can send a plaintext string, and the server returns its encryption.
+    \item \textbf{Decrypt Oracle}: We can send a ciphertext. The server decrypts it and checks for valid padding and ASCII characters. Crucially, if the check fails, the server returns the malformed decrypted plaintext, creating a powerful \textbf{error oracle}.
+\end{enumerate}
+By exploiting the key-as-IV flaw and the error oracle, we must recover the secret key, forge an admin ciphertext, and retrieve the flag.
+
+\subsection*{Vulnerability Analysis: CBC Mode and Key=IV}
+
+Let's review the decryption process for CBC mode. For a given ciphertext composed of blocks $C_0, C_1, \dots, C_n$, the corresponding plaintext blocks $P_0, P_1, \dots, P_n$ are computed as follows:
+$$ P_0 = D_K(C_0) \oplus IV $$
+$$ P_i = D_K(C_i) \oplus C_{i-1} \quad \text{for } i > 0 $$
+where $D_K$ is the block cipher decryption function with key $K$. \\
+
+The vulnerability is that the server sets $IV = K$. This changes the first block's decryption equation to:
+$$ P_0 = D_K(C_0) \oplus K $$
+This direct link between the key and the plaintext output is the foundation of our attack.
+
+\subsubsection*{The Leakage Attack}
+We can craft a special two-block ciphertext by duplicating a known ciphertext block, $C_0$. Let our malicious ciphertext be $C' = C_0 || C_0$. Let's see what happens when the server decrypts this:
+\begin{enumerate}
+    \item The first decrypted block, $P'_0$, will be:
+    $$ P'_0 = D_K(C_0) \oplus IV = D_K(C_0) \oplus K $$
+    \item The second decrypted block, $P'_1$, will be:
+    $$ P'_1 = D_K(C_0) \oplus C_{0} $$
+\end{enumerate}
+When we send $C_0 || C_0$ to the decryption oracle, the resulting plaintext $P'_0 || P'_1$ will almost certainly fail the server's validity checks. The server will then return both $P'_0$ and $P'_1$ to us in the error message.
+
+\subsubsection*{Why the Validity Check Fails}
+This failure is virtually guaranteed because the decryption process produces what is effectively \textbf{random garbage data}, which violates the server's strict formatting rules. The server checks for two conditions: valid ASCII characters and correct padding.
+
+\begin{itemize}
+    \item \textbf{ASCII Check Failure:} The decrypted blocks $P'_0$ and $P'_1$ are the result of XORing pseudorandom-looking data. For example, $P'_1 = D_K(C_0) \oplus C_0$ is the XOR of the output of a decryption function and a ciphertext block. The result is another string of pseudorandom bytes. Valid ASCII characters occupy only a small subset of the 256 possible byte values. The probability that all 32 bytes of the decrypted message happen to fall within this narrow valid range is astronomically small and practically zero.
+
+    \item \textbf{Padding Check Failure:} The server expects the message to end with a specific byte pattern called PKCS7 padding (e.g., ending with \texttt{0x030303} if there are 3 bytes of padding). Since the final decrypted block, $P'_1$, is just random data, the chance of it coincidentally ending in a valid padding sequence is astronomically low.
+\end{itemize}
+Because it's practically guaranteed that the decrypted data will be meaningless junk, we can reliably trigger the error oracle to leak the very data we need.
+
+
+\subsubsection*{Recovering the Key}
+Once we have $P'_0$ and $P'_1$ (the leaked blocks), we have a system of two equations with two unknowns ($D_K(C_0)$ and $K$). We can easily solve for $K$. \\
+
+From the second equation, we can isolate the intermediate value $D_K(C_0)$:
+$$ D_K(C_0) = P'_1 \oplus C_0 $$
+Now, we can substitute this into the first equation:
+$$ P'_0 = (P'_1 \oplus C_0) \oplus K $$
+Finally, we rearrange to solve for the secret key $K$:
+$$ K = P'_0 \oplus P'_1 \oplus C_0 $$
+With this, we can recover the key using only one known ciphertext block $C_0$ and the plaintext leaked by the oracle.
+
+\subsection*{The Exploit Strategy}
+
+Our step-by-step plan is as follows:
+\begin{enumerate}
+    \item \textbf{Obtain a Ciphertext Block}: Send a simple, known plaintext (e.g., "X=Y") to the encryption oracle to get a corresponding ciphertext. We only need the first block, $C_0$.
+    \item \textbf{Leak Intermediate Plaintext}: Construct the malicious ciphertext $C_0 || C_0$ and send it to the decryption oracle. This will trigger an error, and the server will return the two decrypted blocks, $P'_0$ and $P'_1$.
+    \item \textbf{Recover the Key}: Use the formula $K = P'_0 \oplus P'_1 \oplus C_0$ to calculate the secret key.
+    \item \textbf{Forge the Admin Ciphertext}: We want to craft a ciphertext block, $C_{\text{admin}}$, that decrypts to our target plaintext, $P_{\text{admin}} = \texttt{pad(b"admin=true")}$. We work backwards from the decryption formula:
+    $$ P_{\text{admin}} = D_K(C_{\text{admin}}) \oplus IV = D_K(C_{\text{admin}}) \oplus K $$
+    First, find the required intermediate state by XORing our target plaintext with the key:
+    $$ D_K(C_{\text{admin}}) = P_{\text{admin}} \oplus K $$
+    Then, find the required ciphertext by encrypting this intermediate state:
+    $$ C_{\text{admin}} = E_K(P_{\text{admin}} \oplus K) $$
+    \item \textbf{Get the Flag}: Send the forged $C_{\text{admin}}$ to the server. The server will decrypt it, find "admin=true", and return the encrypted flag.
+    \item \textbf{Decrypt the Flag}: Using our recovered key $K$ (as both key and IV), decrypt the flag ciphertext to complete the challenge.
+\end{enumerate}
+
+The following solution script executes this strategy perfectly.
+
+\begin{lstlisting}[language=Python, caption={Exploit for the CBC Key=IV Vulnerability}, label={lst:exploit}]
+from pwn import *
+from Crypto.Util.Padding import pad, unpad
+from Crypto.Cipher import AES
+
+# ... (pwn tools connection and helper functions) ...
+
+# ===== YOUR CODE BELOW =====
+def xor_bytes(a: bytes, b: bytes) -> bytes:
+    return bytes(x ^ y for x, y in zip(a, b))
+
+# Step 1: Get a known plaintext-ciphertext pair
+P = "A=B"
+ct_hex = choice1(P)
+ct = bytes.fromhex(ct_hex)
+
+block_size = AES.block_size
+P_padded = pad(P.encode(), block_size)
+P0 = P_padded[:block_size]
+C0 = ct[:block_size]
+
+# Step 2: Craft C0||C0 and send to the oracle to leak intermediate plaintext
+payload = (C0 + C0).hex()
+got_admin, leaked = choice2(payload)
+leaked_bytes = bytes.fromhex(leaked)
+
+P0_leaked = leaked_bytes[0:block_size]
+P1_leaked = leaked_bytes[block_size:2*block_size]
+
+# Step 3: Recover the key using the leaked plaintext and C0
+D_C0 = xor_bytes(P1_leaked, C0)
+recovered_key = xor_bytes(D_C0, P0_leaked)
+print(f"Recovered key (hex): {recovered_key.hex()}")
+
+# Step 4: Forge the ciphertext for "admin=true"
+target_plain = b"admin=true"
+target_plain_padded = pad(target_plain, block_size)
+D_target = xor_bytes(target_plain_padded[:block_size], recovered_key)
+
+# E_K(D_target) gives us our desired ciphertext block
+cipher_local = AES.new(recovered_key, AES.MODE_ECB)
+C0_target = cipher_local.encrypt(D_target)
+
+# Step 5: Send the forged ciphertext to get the encrypted flag
+got_admin, flag_enc_hex = choice2(C0_target.hex())
+
+# Step 6: Decrypt the flag using the recovered key
+flag_ct = bytes.fromhex(flag_enc_hex)
+cipher_flag = AES.new(recovered_key, AES.MODE_CBC, iv=recovered_key)
+flag_padded = cipher_flag.decrypt(flag_ct)
+flag = unpad(flag_padded, block_size).decode()
+
+print(flag)
+# ===== YOUR CODE ABOVE =====
+\end{lstlisting}
+
+The final flag is: 
+
+\[
+	\boxed{\textbf{\texttt{cs409m\{fu11\_k3y\_r3c0v3ry\_ftw\_1mpl3m3nt\_w1th\_c4r3\}}}}
+\]

@@ -1,0 +1,78 @@
+\section{Challenge 1: \texttt{openssl} Decryption}
+
+We are tasked with decrypting a file, \texttt{ciphertext.bin}. The challenge provides the necessary components for decryption:
+\begin{itemize}
+    \item \texttt{key.hex}: A file containing the AES key in hexadecimal format.
+    \item \texttt{iv.hex}: A file containing the AES initialization vector (IV) in hexadecimal format.
+\end{itemize}
+The encryption algorithm is specified as \texttt{aes-128-cbc}. The challenge name, "openssl Decryption," strongly hints that the intended solution involves using the \texttt{openssl} command-line tool.
+
+\subsection*{Solution 1: Using the \texttt{openssl} Command-Line Tool}
+
+We need to construct a command that tells \texttt{openssl} to perform decryption.
+\begin{itemize}
+    \item \texttt{-d}: Specifies decryption mode.
+    \item \texttt{-aes-128-cbc}: Specifies the decryption algorithm.
+    \item \texttt{-in ciphertext.bin}: Specifies the input file.
+    \item \texttt{-K \$(cat key.hex)}: Provides the key. The \texttt{-K} flag expects a raw hex string, which we can supply by reading the \texttt{key.hex} file.
+    \item \texttt{-iv \$(cat iv.hex)}: Provides the IV, also as a raw hex string from the \texttt{iv.hex} file.
+\end{itemize}
+
+The complete command is as follows:
+\[
+	\texttt{openssl enc -d -aes-128-cbc -in ciphertext.bin -K \$(cat key.hex) -iv \$(cat iv.hex)}
+\]
+
+Executing this command in a terminal decrypts the file and prints the plaintext flag to standard output.
+
+\[
+	\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}
+\]
+
+\clearpage
+
+\subsection*{Solution 2: Using a Python Script}
+
+The script follows a logical sequence:
+\begin{enumerate}
+    \item \textbf{Hex to Bytes Conversion}: It converts the hex strings into byte objects using \texttt{bytes.fromhex()}.
+    \item \textbf{Initialize Cipher}: It creates an AES cipher object using \texttt{AES.new()}, configured with the key, the correct mode (\texttt{AES.MODE\_CBC}), and the IV.
+    \item \textbf{Decrypt}: It calls the \texttt{cipher.decrypt()} method on the ciphertext.
+    \item \textbf{Decode Flag}: The decrypted result is in bytes. The script decodes it using UTF-8 to reveal the human-readable flag.
+\end{enumerate}
+
+We write the following Python script to perform the decryption:
+
+\begin{lstlisting}[language=Python, caption={Python decryption script using pycryptodome}]
+import os
+from Crypto.Cipher import AES
+
+with open('key.hex', 'r') as f:
+    key_hex = f.read().strip()
+
+with open('iv.hex', 'r') as f:
+    iv_hex = f.read().strip()
+
+key = bytes.fromhex(key_hex)
+iv = bytes.fromhex(iv_hex)
+
+with open('ciphertext.bin', 'rb') as f:
+    ciphertext = f.read()
+
+cipher = AES.new(key, AES.MODE_CBC, iv)
+decrypted_data = cipher.decrypt(ciphertext)
+flag = decrypted_data.decode('utf-8')
+print(flag)
+\end{lstlisting}
+
+Running the Python script yields the same flag.
+
+\[
+	\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}
+\]
+
+Hence, in both methods, we successfully decrypt the ciphertext to obtain the flag:
+
+\[
+	\boxed{\textbf{\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}}}
+\]

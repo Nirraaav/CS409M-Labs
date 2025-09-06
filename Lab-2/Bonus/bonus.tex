@@ -1,0 +1,91 @@
+\section{Bonus Challenge: Canis Lupus Familiaris}
+
+The Cipher Block Chaining (CBC) mode of decryption for a block $i$ is defined by the formula:
+$$ P_i = D_K(C_i) \oplus C_{i-1} $$
+where $P_i$ is the plaintext block, $C_i$ is the ciphertext block, $D_K$ is the block cipher decryption function with key $K$, and $C_{i-1}$ is the \textit{previous} ciphertext block (for the first block, $C_0$ is the IV). \\
+
+The vulnerability lies in the intersection of this formula and the PKCS\#7 padding standard. The padding standard requires the last $n$ bytes of a message to all have the value $n$. The oracle's response tells us if this rule is met. \\
+
+Let's define the "intermediate state" $I_i$ as the output of the decryption function \textit{before} the XOR operation:
+$$ I_i = D_K(C_i) $$
+So, the formula becomes $P_i = I_i \oplus C_{i-1}$. \\
+
+The key insight is that while we don't know the key $K$ (and thus cannot compute $I_i$ directly), we \textbf{can} control $C_{i-1}$. By submitting a target ciphertext block $C_i$ and a crafted previous block $C'_{i-1}$ (which acts as the IV for a single-block decryption), we can manipulate the resulting plaintext $P_i$. If we can manipulate $P_i$ byte-by-byte until the oracle tells us the padding is valid, we can deduce the value of the corresponding byte in the intermediate state $I_i$. Once we know the full intermediate block $I_i$, we can find the original plaintext block $P_i$ by XORing it with the \textit{original} previous ciphertext block: $P_i = I_i \oplus C_{i-1}$. \\
+
+\subsection*{Exploiting Strategy: Byte-by-Byte Decryption}
+
+We can decrypt the ciphertext one block at a time, and one byte at a time within each block, from last to first. Let's demonstrate by recovering the last byte of the first plaintext block, $P_1[15]$.
+
+\begin{enumerate}
+    \item \textbf{Target}: We want to find the last byte of the first intermediate block, $I_1[15]$.
+    \item \textbf{Goal}: We need to craft an IV, let's call it $IV'$, such that the resulting plaintext $P'_1$ has valid padding of length 1. This means the last byte of $P'_1$ must be \texttt{0x01}.
+    \item \textbf{Setup}: The decryption will be $P'_1 = I_1 \oplus IV'$. The last byte is thus $P'_1[15] = I_1[15] \oplus IV'[15]$. We want $P'_1[15] = \texttt{0x01}$.
+    \item \textbf{Brute-force}: We construct $IV'$ with 15 bytes of junk (e.g., null bytes) and iterate through all 256 possible values for the last byte, $IV'[15] = g$. For each guess $g$, we send $(IV', C_1)$ to the oracle.
+    \item \textbf{Success}: When the oracle returns "Valid Padding!", we have found the correct $g$. At this point, we know that $g \oplus I_1[15] = \texttt{0x01}$. We can now solve for the unknown intermediate byte:
+    $$ I_1[15] = g \oplus \texttt{0x01} $$
+    \item \textbf{Extend the Attack}: To find the next byte, $I_1[14]$, we set our goal to a valid padding of length 2 (\texttt{...0x0202}). We craft a new $IV'$ where we fix the last byte to make the last plaintext byte \texttt{0x02} ($IV'[15] = I_1[15] \oplus \texttt{0x02}$), and we brute-force the second-to-last byte, $IV'[14]$, until the oracle reports valid padding. We repeat this process for all 16 bytes.
+    \item \textbf{Final Decryption}: Once we have the full intermediate block $I_1$, we compute the original plaintext block: $P_1 = I_1 \oplus IV_{\text{original}}$. We then repeat this entire process for the next ciphertext block, $C_2$, using $C_1$ as the block to manipulate.
+\end{enumerate}
+
+The solution script systematically implements this byte-by-byte decryption strategy.
+
+\begin{lstlisting}[language=Python, caption={Padding Oracle Attack Implementation}]
+from pwn import *
+from Crypto.Util.Padding import unpad
+
+# ... (pwn tools connection and helper functions) ...
+
+BLOCK_SIZE = 16
+# Prepend the IV to the ciphertext blocks to form the processing chain.
+blocks = [IV] + [flag_enc[i:i+BLOCK_SIZE] for i in range(0, len(flag_enc), BLOCK_SIZE)]
+plaintext = b''
+
+print(f"Running padding oracle attack on {len(blocks)-1} blocks...")
+
+# Iterate over each ciphertext block to decrypt it.
+for i in range(1, len(blocks)):
+    c_target, c_prev = blocks[i], blocks[i-1]
+    intermediate = bytearray(BLOCK_SIZE)
+    
+    # Recover the intermediate state bytes from last to first.
+    for byte_idx in range(BLOCK_SIZE - 1, -1, -1):
+        pad_val = BLOCK_SIZE - byte_idx
+        # This suffix ensures previously found bytes result in correct padding.
+        padding_suffix = bytes([b ^ pad_val for b in intermediate[byte_idx+1:]])
+
+        # Brute-force all 256 possibilities for the target byte.
+        for guess in range(256):
+            # Craft a malicious IV with a junk prefix, our guess, and the suffix.
+            crafted_iv = b'\x00' * byte_idx + bytes([guess]) + padding_suffix
+            
+            if validate_padding(crafted_iv.hex(), c_target.hex()):
+                # On success, calculate the intermediate byte.
+                intermediate[byte_idx] = guess ^ pad_val
+                break
+        else:
+            print(f"\nAttack failed: Could not find valid byte for block {i}.")
+            exit()
+            
+    # Once the full intermediate block is found, XOR it with the original
+    # previous ciphertext block to get the plaintext.
+    decrypted_block = bytes([a ^ b for a, b in zip(intermediate, c_prev)])
+    plaintext += decrypted_block
+    print(f"Block {i}/{len(blocks)-1} decrypted: {decrypted_block.decode('latin-1')}")
+
+# Unpad the final result to get the flag.
+try:
+    final_flag = unpad(plaintext, BLOCK_SIZE)
+    print("\nSuccess! Decryption complete.")
+    print(final_flag.decode())
+except ValueError as e:
+    print(f"\nFailed to unpad the final result: {e}")
+    print(f"Raw decrypted data: {plaintext}")
+\end{lstlisting}
+
+
+The final flag is:
+
+\[
+	\boxed{\textbf{\texttt{cs409m\{sid3\_ch4nn3l\_d4ng3r\}}}}
+\]
+

@@ -5,8 +5,8 @@ HOST = "0.cloud.chals.io"
 PORT = 26665
 
 # Uncomment the 'process' line below when you want to test locally, uncomment the 'remote' line below when you want to execute your exploit on the server
-# target = process(["python", "./server.py"])
-target = remote(HOST, PORT)
+target = process(["python3", "./server.py"])
+# target = remote(HOST, PORT)
 
 def recvuntil(msg):
     resp = target.recvuntil(msg.encode()).decode()
@@ -46,12 +46,43 @@ def validate_padding(iv_hex: str, ciphertext_hex: str) -> bool:
 
 
 # ===== YOUR CODE BELOW =====
-# The variable IV has the iv (as a bytes object)
-# The variable flag_enc has the ciphertext (as a bytes object)
-# You can call the function validate_padding(iv_hex: str, ciphertext_hex: str) -> bool which takes in the hex of the iv (str) and hex of the ciphertext (str) and returns True if the corresponding plaintext has valid padding, and return False otherwise (as dictated by the server's response)
+BLOCK_SIZE = 16
+blocks = [IV] + [flag_enc[i:i+BLOCK_SIZE] for i in range(0, len(flag_enc), BLOCK_SIZE)]
+plaintext = b''
 
+print(f"Running padding oracle attack on {len(blocks)-1} blocks...")
 
+for i in range(1, len(blocks)):
+    c_target, c_prev = blocks[i], blocks[i-1]
+    intermediate = bytearray(BLOCK_SIZE)
+    
+    for byte_idx in range(BLOCK_SIZE - 1, -1, -1):
+        pad_val = BLOCK_SIZE - byte_idx
+        padding_suffix = bytes([b ^ pad_val for b in intermediate[byte_idx+1:]])
+        print(padding_suffix)
 
-# ===== YOUR CODE BELOW =====
+        for guess in range(256):
+            # Craft a malicious IV to send to the oracle
+            crafted_iv = b'\x00' * byte_idx + bytes([guess]) + padding_suffix
+            
+            if validate_padding(crafted_iv.hex(), c_target.hex()):
+                intermediate[byte_idx] = guess ^ pad_val
+                break
+        else:
+            print(f"\nAttack failed: Could not find valid byte for block {i}.")
+            exit()
+            
+    decrypted_block = bytes([a ^ b for a, b in zip(intermediate, c_prev)])
+    plaintext += decrypted_block
+    print(f"Block {i}/{len(blocks)-1} decrypted: {decrypted_block.decode('latin-1')}")
+
+try:
+    final_flag = unpad(plaintext, BLOCK_SIZE)
+    print("\nSuccess! Decryption complete.")
+    print(f"Flag: {final_flag.decode()}")
+except ValueError as e:
+    print(f"\nFailed to unpad the final result: {e}")
+    print(f"Raw decrypted data: {plaintext}")
+# ===== YOUR CODE ABOVE =====
 
 target.close()

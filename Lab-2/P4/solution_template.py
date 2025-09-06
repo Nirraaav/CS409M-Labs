@@ -48,31 +48,38 @@ def hx(s):
     return unhexlify(s.strip())
 
 BLOCK_SIZE = 16
-START_BLOCK_INDEX = 30
-NUM_BLOCKS_WE_WANT = START_BLOCK_INDEX + 1000
-D = b"A" * (NUM_BLOCKS_WE_WANT * BLOCK_SIZE)
+start_block_index = 30
+number_block_needed = start_block_index + 100
+known_plaintext = "A" * (number_block_needed * BLOCK_SIZE)
 
-inp_enc_hex, outp_enc_hex = send_to_server(D.decode())
-inp_enc_bytes = hx(inp_enc_hex)
+c1_hex, _ = send_to_server(known_plaintext)
+c1_bytes = hx(c1_hex)
 
-inp_enc_hex_flag, outp_enc_hex_flag = send_to_server("!flag")
-flag_cipher = hx(outp_enc_hex_flag)
+_, c2_hex = send_to_server("!flag")
+c2_bytes = hx(c2_hex)
 
-num_flag_blocks = ceil(len(flag_cipher) / BLOCK_SIZE)
+num_flag_blocks = ceil(len(c2_bytes) / BLOCK_SIZE)
 flag_bytes = bytearray()
+
 for i in range(num_flag_blocks):
-    known_ct_block = inp_enc_bytes[(START_BLOCK_INDEX + i)*BLOCK_SIZE : (START_BLOCK_INDEX + i + 1)*BLOCK_SIZE]
-    known_pt_block = b"A" * BLOCK_SIZE
-    start = i*BLOCK_SIZE
-    end = min((i+1)*BLOCK_SIZE, len(flag_cipher))
-    flag_ct_block = flag_cipher[start:end]
-    K = bytes(a ^ b for a, b in zip(known_ct_block, known_pt_block))
-    K_part = K[: end - start]
-    plain_block = bytes(a ^ b for a, b in zip(flag_ct_block, K_part))
+    c1_block_start = (start_block_index + i) * BLOCK_SIZE
+    c1_block_end = c1_block_start + BLOCK_SIZE
+    c1_block = c1_bytes[c1_block_start:c1_block_end]
+    
+    p1_block = b"A" * BLOCK_SIZE
+    
+    keystream_block = bytes(a ^ b for a, b in zip(c1_block, p1_block))
+    
+    c2_block_start = i * BLOCK_SIZE
+    c2_block_end = min((i + 1) * BLOCK_SIZE, len(c2_bytes))
+    c2_block = c2_bytes[c2_block_start:c2_block_end]
+    
+    keystream_part = keystream_block[:len(c2_block)]
+    plain_block = bytes(a ^ b for a, b in zip(c2_block, keystream_part))
+    
     flag_bytes.extend(plain_block)
 
 print(flag_bytes.decode('utf-8', errors='ignore'))
-
 # ===== YOUR CODE ABOVE =====
 
 target.close()

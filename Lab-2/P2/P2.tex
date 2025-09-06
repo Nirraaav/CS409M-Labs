@@ -1,0 +1,89 @@
+\section{Challenge 2: The Electron Code}
+
+The challenge highlights the fundamental weakness of the Electronic Code Book (ECB) mode of operation for block ciphers. ECB is deterministic, meaning the same plaintext block will always encrypt to the same ciphertext block when the same key is used. This can leak significant information about the underlying plaintext, as patterns and repetitions are preserved in the ciphertext.
+
+We are given two files:
+\begin{itemize}
+    \item \texttt{encryptor.py}: The script used to generate the ciphertext.
+    \item \texttt{ciphertext.bin}: The resulting encrypted data.
+\end{itemize}
+Our goal is to exploit the ECB vulnerability to recover the flag.
+
+\subsection*{Analysis of the Encryptor}
+
+The first step is to analyze the provided \texttt{encryptor.py} script to understand how the plaintext is constructed and encrypted. Two key details emerge from the encryptor script:
+\begin{enumerate}
+    \item \textbf{ECB Mode}: The cipher is explicitly created using \texttt{AES.MODE\_ECB}. This confirms our attack vector.
+    \item \textbf{Plaintext Modification}: The most critical part is the \texttt{new\_encrypt} function. Before encryption, the plaintext (\texttt{HEADER+FLAG}) is processed by this line:
+    \[
+    	\texttt{modified\_plaintext = `'.join([char*AES.block\_size for char in plaintext])}
+    \]
+    Since \texttt{AES.block\_size} is 16, this code takes each character of the plaintext and repeats it 16 times. For example, the string \texttt{"CTF"} would become a 48-byte plaintext: 16 'C's, followed by 16 'T's, followed by 16 'F's.
+\end{enumerate}
+
+\vspace{3pt}
+
+When this modified plaintext is encrypted with ECB, each 16-byte block of identical characters is encrypted independently. This means:
+\begin{itemize}
+    \item The block \texttt{b`C'*16} will produce a specific 16-byte ciphertext block.
+    \item The block \texttt{b`T'*16} will produce another 16-byte ciphertext block.
+    \item The block \texttt{b`F'*16} will produce a third 16-byte ciphertext block.
+\end{itemize}
+
+\vspace{3pt}
+
+Crucially, every time the character 'C' appears in the original plaintext, the same encrypted block will appear in the final ciphertext. This creates a one-to-one mapping between each character in the ASCII set and a corresponding 16-byte ciphertext block. Our strategy is to build a dictionary, or "lookup table," that maps the known ciphertext blocks back to their original characters.
+\begin{enumerate}
+    \item We have the full text of the \texttt{HEADER}.
+    \item The first part of \texttt{ciphertext.bin} corresponds to the encrypted \texttt{HEADER}.
+    \item We can iterate through the ciphertext corresponding to the header, one 16-byte block at a time. The first block corresponds to the first character of the header, the second block to the second character, and so on.
+    \item We build a lookup table: \texttt{\{ciphertext\_block: character\}}.
+    \item Once the table is built using all characters in the header, we can use it to decrypt the flag. The remaining part of the ciphertext is the encrypted flag.
+    \item We read the flag's ciphertext block by block and use our table to find the original character for each block.
+\end{enumerate}
+
+\vspace{3pt}
+
+The following Python script implements this strategy. It reads the ciphertext, builds the lookup table from the header portion, and then uses the table to decode the flag portion.
+
+\begin{lstlisting}[language=Python, caption={ECB Decryption Script}]
+from Crypto.Cipher import AES
+
+BLOCK_SIZE = 16 # AES block size is always 16 bytes (128 bits)
+
+HEADER = "_Have you heard about the quick brown fox which jumps over the lazy dog?\n__The decimal number system uses the digits 0123456789!\n___The flag is: "
+
+with open("ciphertext.bin", "rb") as f:
+    ciphertext = f.read()
+
+header_ciphertext_length = len(HEADER) * BLOCK_SIZE
+
+lookup_table = {}
+for i, char in enumerate(HEADER):
+	start_index = i * BLOCK_SIZE
+	end_index = start_index + BLOCK_SIZE
+	ciphertext_block = ciphertext[start_index:end_index]
+	lookup_table[ciphertext_block] = char
+
+# The flag's ciphertext starts right after the header's ciphertext
+flag_ciphertext = ciphertext[header_ciphertext_length:]
+
+decrypted_flag = ""
+for i in range(0, len(flag_ciphertext), BLOCK_SIZE): # Iterate 16 bytes at a time
+	flag_block = flag_ciphertext[i:i + BLOCK_SIZE]
+	decrypted_char = lookup_table.get(flag_block, "?") # Use '?' for unknown blocks
+	decrypted_flag += decrypted_char
+
+print(f"The flag is: {decrypted_flag}")
+\end{lstlisting}
+
+We get the output as 
+\[
+	\textbf{\texttt{cs409m?r3dund4nt\_l34k4g3?}}
+\]
+
+We know that the flag looks like \texttt{cs409m\{...\}}. So the final flag is 
+
+\[
+	\boxed{\textbf{\texttt{cs409m\{r3dund4nt\_l34k4g3\}}}}
+\]

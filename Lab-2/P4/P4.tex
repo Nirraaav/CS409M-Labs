@@ -1,0 +1,136 @@
+\section{Challenge 4: Never Painted by the Numbers}
+
+We have an echo server that uses AES in CounTeR (CTR) mode to encrypt all communications. A special command, \texttt{!flag}, causes the server to encrypt the secret flag and return the ciphertext.
+
+\subsection*{Vulnerability Analysis: Predictable Keystream}
+
+CTR mode functions as a stream cipher by generating a unique keystream ($K_S$) which is XORed with the plaintext ($P$) to produce the ciphertext ($C$), such that $C = P \oplus K_S$. The security of CTR mode hinges on the keystream never being reused. Keystream reuse, also known as "two-time pad," is a catastrophic vulnerability. \\
+
+Analysis of \texttt{server.py} reveals a critical flaw that leads to predictable keystream generation.
+
+\begin{lstlisting}[language=Python, caption={Vulnerable code snippet from server.py}]
+INCREMENT = 10
+key = get_random_bytes(AES.block_size)
+nonce = get_random_bytes(AES.block_size//2)
+
+if __name__ == '__main__':
+    ctr_val = 0
+    # ...
+    while True:
+        # ...
+        cipher = AES.new(key, AES.MODE_CTR, nonce=nonce, initial_value=ctr_val)
+        ctr_val += INCREMENT
+        inp_enc = cipher.encrypt(inp.encode()).hex()
+
+        cipher = AES.new(key, AES.MODE_CTR, nonce=nonce, initial_value=ctr_val)
+        ctr_val += INCREMENT
+        outp_enc = cipher.encrypt(outp.encode()).hex()
+        # ...
+\end{lstlisting}
+
+The vulnerability has two parts:
+\begin{enumerate}
+    \item \textbf{Static Key and Nonce}: The \texttt{key} and \texttt{nonce} are generated only once when the server starts. This means the only thing that changes the keystream between encryption operations is the counter's starting value.
+    \item \textbf{Predictable Counter}: The counter's starting point is managed by a global variable, \texttt{ctr\_val}. This variable starts at 0 and is incremented by a fixed value of 10 after every single encryption call (once for the user input, and once for the server output).
+\end{enumerate}
+
+\vspace{5pt}
+
+This allows us to precisely predict the \texttt{initial\_value} for any future encryption. Let's trace the state of \texttt{ctr\_val}:
+\begin{itemize}
+    \item \textbf{Request 1 (Our Known Plaintext)}:
+    \begin{itemize}
+        \item Encryption of our input uses \texttt{initial\_value = 0}.
+        \item After, \texttt{ctr\_val} becomes 10.
+        \item Encryption of the echoed output uses \texttt{initial\_value = 10}.
+        \item After, \texttt{ctr\_val} becomes 20.
+    \end{itemize}
+    \item \textbf{Request 2 (The Flag Request)}:
+    \begin{itemize}
+        \item Encryption of the input \texttt{"!flag"} uses \texttt{initial\_value = 20}.
+        \item After, \texttt{ctr\_val} becomes 30.
+        \item Encryption of the output (the flag) uses \texttt{initial\_value = 30}.
+        \item After, \texttt{ctr\_val} becomes 40.
+    \end{itemize}
+\end{itemize}
+This trace confirms that the flag will be encrypted with a keystream that starts at block index 30. We can force an overlap by generating a known keystream that covers this index.
+
+\subsection*{The Exploit Strategy}
+
+Our attack plan is to abuse this predictable counter to create a two-time pad scenario.
+\begin{enumerate}
+    \item \textbf{Keystream Farming}: We send a very long string of a known character (e.g., thousands of 'A's) as the \textbf{input} of our first request. This encryption will start with \texttt{initial\_value = 0}. By XORing the resulting ciphertext with our known plaintext, we can recover a long, continuous segment of the keystream (for counter blocks $0, 1, 2, \dots$).
+    \item \textbf{Triggering Flag Encryption}: We send the command \texttt{!flag} as our second request. We don't need the ciphertext of this input; this action simply advances the server's internal counter to the correct state.
+    \item \textbf{Capturing the Flag Ciphertext}: The server will respond to our second request by encrypting the flag. As predicted, this encryption will use \texttt{initial\_value = 30}. We capture this ciphertext.
+    \item \textbf{Decryption}: We take the captured flag ciphertext. From the keystream we "farmed" in step 1, we select the portion that corresponds to the counter starting at block 30. We XOR the flag ciphertext with this keystream segment to reveal the original flag.
+\end{enumerate}
+
+The solution script executes this strategy. It first sends a very long plaintext of `A's to recover a large part of the keystream. It then requests the encrypted flag and uses the recovered keystream, correctly offset, to decrypt it.
+
+\begin{lstlisting}[language=Python, caption={Attack script to recover the flag}]
+from math import ceil
+from binascii import unhexlify
+
+def hx(s):
+    return unhexlify(s.strip())
+
+BLOCK_SIZE = 16
+# The offset where the flag encryption begins, predicted from server.py
+start_block_index = 30
+# We need enough blocks to cover the offset and the flag length
+number_block_needed = start_block_index + 100
+# Our known plaintext, P1, to be used for keystream farming
+known_plaintext = "A" * (number_block_needed * BLOCK_SIZE)
+
+# Step 1: Send known plaintext (P1) to get its ciphertext (C1).
+# This uses initial_value = 0.
+c1_hex, _ = send_to_server(known_plaintext)
+c1_bytes = hx(c1_hex)
+
+# Step 2 & 3: Send '!flag' to advance the counter and get the
+# flag's ciphertext (C2), which is encrypted with initial_value = 30.
+_, c2_hex = send_to_server("!flag")
+c2_bytes = hx(c2_hex)
+
+# Step 4: Decrypt the flag (P2) using the recovered keystream
+num_flag_blocks = ceil(len(c2_bytes) / BLOCK_SIZE)
+flag_bytes = bytearray()
+
+for i in range(num_flag_blocks):
+    # Get the relevant block from our known ciphertext (C1)
+    c1_block_start = (start_block_index + i) * BLOCK_SIZE
+    c1_block_end = c1_block_start + BLOCK_SIZE
+    c1_block = c1_bytes[c1_block_start:c1_block_end]
+    
+    # The corresponding known plaintext block (P1)
+    p1_block = b"A" * BLOCK_SIZE
+    
+    # Recover the keystream block: Keystream = C1 ^ P1
+    keystream_block = bytes(a ^ b for a, b in zip(c1_block, p1_block))
+    
+    # Get the corresponding flag ciphertext block (C2)
+    c2_block_start = i * BLOCK_SIZE
+    c2_block_end = min((i + 1) * BLOCK_SIZE, len(c2_bytes))
+    c2_block = c2_bytes[c2_block_start:c2_block_end]
+    
+    # Decrypt the flag block: P2 = C2 ^ Keystream
+    keystream_part = keystream_block[:len(c2_block)]
+    plain_block = bytes(a ^ b for a, b in zip(c2_block, keystream_part))
+    
+    flag_bytes.extend(plain_block)
+
+print(flag_bytes.decode('utf-8', errors='ignore'))
+\end{lstlisting}
+
+\hrulefill
+
+\subsection*{Conclusion}
+
+This challenge demonstrates a subtle but critical implementation flaw in a stream cipher. While using a unique nonce for every message is paramount, it is equally important that the full keystream never overlaps. The server's use of a static nonce combined with a predictable, linearly incrementing counter allowed us to precisely calculate future keystream positions and force an overlap. This turned a secure cipher into an insecure two-time pad, leading to a full plaintext recovery of the flag. \\
+
+The final flag is: 
+
+\[
+    \boxed{\textbf{\texttt{cs409m\{y0u\_kn0w\_th3\_gr34t35t\_f1lm5\_0f\_4ll\_t1m3\_w3r3\_n3v3r\_m4d3\}}}}
+\]
+
