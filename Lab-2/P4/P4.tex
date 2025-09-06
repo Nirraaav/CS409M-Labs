@@ -40,17 +40,13 @@ This allows us to precisely predict the \texttt{initial\_value} for any future e
 \begin{itemize}
     \item \textbf{Request 1 (Our Known Plaintext)}:
     \begin{itemize}
-        \item Encryption of our input uses \texttt{initial\_value = 0}.
-        \item After, \texttt{ctr\_val} becomes 10.
-        \item Encryption of the echoed output uses \texttt{initial\_value = 10}.
-        \item After, \texttt{ctr\_val} becomes 20.
+        \item Encryption of our input uses \texttt{initial\_value = 0}. After, \texttt{ctr\_val} becomes 10.
+        \item Encryption of the echoed output uses \texttt{initial\_value = 10}. After, \texttt{ctr\_val} becomes 20.
     \end{itemize}
     \item \textbf{Request 2 (The Flag Request)}:
     \begin{itemize}
-        \item Encryption of the input \texttt{"!flag"} uses \texttt{initial\_value = 20}.
-        \item After, \texttt{ctr\_val} becomes 30.
-        \item Encryption of the output (the flag) uses \texttt{initial\_value = 30}.
-        \item After, \texttt{ctr\_val} becomes 40.
+        \item Encryption of the input \texttt{"!flag"} uses \texttt{initial\_value = 20}. After, \texttt{ctr\_val} becomes 30.
+        \item Encryption of the output (the flag) uses \texttt{initial\_value = 30}. After, \texttt{ctr\_val} becomes 40.
     \end{itemize}
 \end{itemize}
 This trace confirms that the flag will be encrypted with a keystream that starts at block index 30. We can force an overlap by generating a known keystream that covers this index.
@@ -121,12 +117,6 @@ for i in range(num_flag_blocks):
 
 print(flag_bytes.decode('utf-8', errors='ignore'))
 \end{lstlisting}
-
-\hrulefill
-
-\subsection*{Conclusion}
-
-This challenge demonstrates a subtle but critical implementation flaw in a stream cipher. While using a unique nonce for every message is paramount, it is equally important that the full keystream never overlaps. The server's use of a static nonce combined with a predictable, linearly incrementing counter allowed us to precisely calculate future keystream positions and force an overlap. This turned a secure cipher into an insecure two-time pad, leading to a full plaintext recovery of the flag. \\
 
 The final flag is: 
 

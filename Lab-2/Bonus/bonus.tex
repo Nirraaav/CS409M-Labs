@@ -30,11 +30,6 @@ We can decrypt the ciphertext one block at a time, and one byte at a time within
 The solution script systematically implements this byte-by-byte decryption strategy.
 
 \begin{lstlisting}[language=Python, caption={Padding Oracle Attack Implementation}]
-from pwn import *
-from Crypto.Util.Padding import unpad
-
-# ... (pwn tools connection and helper functions) ...
-
 BLOCK_SIZE = 16
 # Prepend the IV to the ciphertext blocks to form the processing chain.
 blocks = [IV] + [flag_enc[i:i+BLOCK_SIZE] for i in range(0, len(flag_enc), BLOCK_SIZE)]
