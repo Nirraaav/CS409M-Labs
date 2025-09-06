@@ -25,53 +25,53 @@ The complete command is as follows:
 
 Executing this command in a terminal decrypts the file and prints the plaintext flag to standard output.
 
-\[
-	\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}
-\]
+% \[
+% 	\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}
+% \]
 
-\clearpage
+% \clearpage
 
-\subsection*{Solution 2: Using a Python Script}
+% \subsection*{Solution 2: Using a Python Script}
 
-The script follows a logical sequence:
-\begin{enumerate}
-    \item \textbf{Hex to Bytes Conversion}: It converts the hex strings into byte objects using \texttt{bytes.fromhex()}.
-    \item \textbf{Initialize Cipher}: It creates an AES cipher object using \texttt{AES.new()}, configured with the key, the correct mode (\texttt{AES.MODE\_CBC}), and the IV.
-    \item \textbf{Decrypt}: It calls the \texttt{cipher.decrypt()} method on the ciphertext.
-    \item \textbf{Decode Flag}: The decrypted result is in bytes. The script decodes it using UTF-8 to reveal the human-readable flag.
-\end{enumerate}
+% The script follows a logical sequence:
+% \begin{enumerate}
+%     \item \textbf{Hex to Bytes Conversion}: It converts the hex strings into byte objects using \texttt{bytes.fromhex()}.
+%     \item \textbf{Initialize Cipher}: It creates an AES cipher object using \texttt{AES.new()}, configured with the key, the correct mode (\texttt{AES.MODE\_CBC}), and the IV.
+%     \item \textbf{Decrypt}: It calls the \texttt{cipher.decrypt()} method on the ciphertext.
+%     \item \textbf{Decode Flag}: The decrypted result is in bytes. The script decodes it using UTF-8 to reveal the human-readable flag.
+% \end{enumerate}
 
-We write the following Python script to perform the decryption:
+% We write the following Python script to perform the decryption:
 
-\begin{lstlisting}[language=Python, caption={Python decryption script using pycryptodome}]
-import os
-from Crypto.Cipher import AES
+% \begin{lstlisting}[language=Python, caption={Python decryption script using pycryptodome}]
+% import os
+% from Crypto.Cipher import AES
 
-with open('key.hex', 'r') as f:
-    key_hex = f.read().strip()
+% with open('key.hex', 'r') as f:
+%     key_hex = f.read().strip()
 
-with open('iv.hex', 'r') as f:
-    iv_hex = f.read().strip()
+% with open('iv.hex', 'r') as f:
+%     iv_hex = f.read().strip()
 
-key = bytes.fromhex(key_hex)
-iv = bytes.fromhex(iv_hex)
+% key = bytes.fromhex(key_hex)
+% iv = bytes.fromhex(iv_hex)
 
-with open('ciphertext.bin', 'rb') as f:
-    ciphertext = f.read()
+% with open('ciphertext.bin', 'rb') as f:
+%     ciphertext = f.read()
 
-cipher = AES.new(key, AES.MODE_CBC, iv)
-decrypted_data = cipher.decrypt(ciphertext)
-flag = decrypted_data.decode('utf-8')
-print(flag)
-\end{lstlisting}
+% cipher = AES.new(key, AES.MODE_CBC, iv)
+% decrypted_data = cipher.decrypt(ciphertext)
+% flag = decrypted_data.decode('utf-8')
+% print(flag)
+% \end{lstlisting}
 
-Running the Python script yields the same flag.
+% Running the Python script yields the same flag.
 
-\[
-	\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}
-\]
+% \[
+% 	\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}
+% \]
 
-Hence, in both methods, we successfully decrypt the ciphertext to obtain the flag:
+% Hence, in both methods, we successfully decrypt the ciphertext to obtain the flag:
 
 \[
 	\boxed{\textbf{\texttt{cs409m\{op3n\_2\_d3crypt10n\_1\_4m\}}}}
