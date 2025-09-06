@@ -63,6 +63,7 @@ Our step-by-step plan is as follows:
     $$ D_K(C_{\text{admin}}) = P_{\text{admin}} \oplus K $$
     Then, find the required ciphertext by encrypting this intermediate state:
     $$ C_{\text{admin}} = E_K(P_{\text{admin}} \oplus K) $$
+    A single block is enough because the server only checks the first block for "admin=true", which is 10 bytes long and fits within one block after padding.
     \item \textbf{Get the Flag}: Send the forged $C_{\text{admin}}$ to the server. The server will decrypt it, find "admin=true", and return the encrypted flag.
     \item \textbf{Decrypt the Flag}: Using our recovered key $K$ (as both key and IV), decrypt the flag ciphertext to complete the challenge.
 \end{enumerate}
