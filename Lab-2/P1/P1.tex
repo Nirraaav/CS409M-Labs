@@ -5,11 +5,9 @@ We are tasked with decrypting a file, \texttt{ciphertext.bin}. The challenge pro
     \item \texttt{key.hex}: A file containing the AES key in hexadecimal format.
     \item \texttt{iv.hex}: A file containing the AES initialization vector (IV) in hexadecimal format.
 \end{itemize}
-The encryption algorithm is specified as \texttt{aes-128-cbc}. The challenge name, "openssl Decryption," strongly hints that the intended solution involves using the \texttt{openssl} command-line tool.
+The encryption algorithm is specified as \texttt{aes-128-cbc}. The challenge name, "openssl Decryption," strongly hints that the intended solution involves using the \texttt{openssl} command-line tool. \\
 
-\subsection*{Solution 1: Using the \texttt{openssl} Command-Line Tool}
-
-We need to construct a command that tells \texttt{openssl} to perform decryption.
+We need to construct a command that tells \texttt{openssl} to perform decryption. We use the following options:
 \begin{itemize}
     \item \texttt{-d}: Specifies decryption mode.
     \item \texttt{-aes-128-cbc}: Specifies the decryption algorithm.

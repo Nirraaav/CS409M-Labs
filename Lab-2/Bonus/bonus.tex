@@ -50,7 +50,7 @@ for i in range(1, len(blocks)):
 
         # Brute-force all 256 possibilities for the target byte.
         for guess in range(256):
-            # Craft a malicious IV with a junk prefix, our guess, and the suffix.
+            # Craft a malicious IV with a 0 prefix, our guess, and the suffix.
             crafted_iv = b'\x00' * byte_idx + bytes([guess]) + padding_suffix
             
             if validate_padding(crafted_iv.hex(), c_target.hex()):
@@ -77,6 +77,14 @@ except ValueError as e:
     print(f"Raw decrypted data: {plaintext}")
 \end{lstlisting}
 
+After a very long time ($\sim85$ minutes), we get the following:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{P4/flag.png}
+    \caption{Output of the Padding Oracle Attack Script}
+    \label{fig:bonus_output}
+\end{figure}
 
 The final flag is:
 
