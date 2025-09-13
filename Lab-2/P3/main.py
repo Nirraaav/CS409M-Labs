@@ -70,13 +70,13 @@ P = "A=B"
 ct_hex = choice1(P)
 ct = bytes.fromhex(ct_hex)
 
-block_size = AES.block_size
+block_size = AES.block_size # 16 bytes for AES
 P_padded = pad(P.encode(), block_size)
 P0 = P_padded[:block_size]
 C0 = ct[:block_size]
 
-print(f"Obtained C0: {C0.hex()}")
-print(f"Known first padded plaintext block (P0): {P0.hex()}")
+# print(f"Obtained C0: {C0.hex()}")
+# print(f"Known first padded plaintext block (P0): {P0.hex()}")
 
 payload = (C0 + C0).hex()
 got_admin, leaked = choice2(payload)
@@ -90,12 +90,12 @@ leaked_bytes = bytes.fromhex(leaked)
 P0_leaked = leaked_bytes[0:block_size]
 P1_leaked = leaked_bytes[block_size:2*block_size]
 
-print(f"Leaked P0 (from server): {P0_leaked.hex()}")
-print(f"Leaked P1 (from server): {P1_leaked.hex()}")
+# print(f"Leaked P0 (from server): {P0_leaked.hex()}")
+# print(f"Leaked P1 (from server): {P1_leaked.hex()}")
 
 recovered_key = xor_bytes(xor_bytes(P1_leaked, C0), P0_leaked)
 
-print(f"Recovered key (hex): {recovered_key.hex()}")
+# print(f"Recovered key (hex): {recovered_key.hex()}")
 
 target_plain = b"admin=true"
 target_plain_padded = pad(target_plain, block_size)
@@ -104,7 +104,7 @@ D_target = xor_bytes(target_plain_padded[:block_size], recovered_key)
 cipher_local = AES.new(recovered_key, AES.MODE_ECB)
 C0_target = cipher_local.encrypt(D_target)
 
-print(f"Crafted ciphertext block for admin access: {C0_target.hex()}")
+# print(f"Crafted ciphertext block for admin access: {C0_target.hex()}")
 
 got_admin, flag_enc_hex = choice2(C0_target.hex())
 
@@ -113,19 +113,13 @@ if not got_admin or not flag_enc_hex:
     target.close()
     exit(1)
 
-print(f"Received encrypted flag (hex): {flag_enc_hex}")
+# print(f"Received encrypted flag (hex): {flag_enc_hex}")
 
 flag_ct = bytes.fromhex(flag_enc_hex)
 cipher_flag = AES.new(recovered_key, AES.MODE_CBC, iv=recovered_key)
 flag_padded = cipher_flag.decrypt(flag_ct)
 
-try:
-    flag = unpad(flag_padded, block_size).decode()
-except Exception as e:
-    print(f"[!] Unpad/Decode failed: {e}")
-    print(f"Raw decrypted bytes: {flag_padded.hex()}")
-    flag = "Error decoding flag."
-
+flag = unpad(flag_padded, block_size).decode()
 print(flag)
     
 # ===== YOUR CODE ABOVE =====

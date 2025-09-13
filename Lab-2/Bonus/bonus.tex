@@ -45,7 +45,6 @@ for i in range(1, len(blocks)):
     # Recover the intermediate state bytes from last to first.
     for byte_idx in range(BLOCK_SIZE - 1, -1, -1):
         pad_val = BLOCK_SIZE - byte_idx
-        # This suffix ensures previously found bytes result in correct padding.
         padding_suffix = bytes([b ^ pad_val for b in intermediate[byte_idx+1:]])
 
         # Brute-force all 256 possibilities for the target byte.
@@ -65,12 +64,10 @@ for i in range(1, len(blocks)):
     # previous ciphertext block to get the plaintext.
     decrypted_block = bytes([a ^ b for a, b in zip(intermediate, c_prev)])
     plaintext += decrypted_block
-    print(f"Block {i}/{len(blocks)-1} decrypted: {decrypted_block.decode('latin-1')}")
+    print(f"decrypted: {decrypted_block.decode('latin-1')}")
 
-# Unpad the final result to get the flag.
 try:
     final_flag = unpad(plaintext, BLOCK_SIZE)
-    print("\nSuccess! Decryption complete.")
     print(final_flag.decode())
 except ValueError as e:
     print(f"\nFailed to unpad the final result: {e}")
