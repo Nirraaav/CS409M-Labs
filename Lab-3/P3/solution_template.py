@@ -82,7 +82,7 @@ for i in range(TARGET_LEN):
         end_time = time.time()
 
         duration = end_time - start_time
-        
+        print(duration)
         # The character that results in the longest delay is the correct one
         if duration > max_duration:
             max_duration = duration

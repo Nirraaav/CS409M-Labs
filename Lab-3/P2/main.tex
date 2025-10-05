@@ -1,0 +1,96 @@
+\section{Challenge 2: Extension of Deception}
+
+The challenge is to perform a length-extension attack on CBC-MAC. We are given the MAC digest for an initial piece of data, hereafter referred to as \texttt{DATA}. Our goal is to craft a new message that begins with the original \texttt{DATA}, but is extended to include the substring \texttt{admin=true}. We must then compute a valid MAC for this new, extended message and submit both to the server to gain access. The server provides an oracle that we can use to help forge the new MAC.
+
+\subsection{Vulnerability Analysis: CBC-MAC}
+
+CBC-MAC works by encrypting a message in CBC mode and using the last ciphertext block as the tag. For a message $M$ split into blocks $M_1, M_2, \dots, M_n$, the process is:
+\begin{itemize}[itemsep=3pt,topsep=5pt]
+    \item $C_1 = E_K(M_1 \oplus IV)$
+    \item $C_2 = E_K(M_2 \oplus C_1)$
+    \item $\dots$
+    \item $C_n = E_K(M_n \oplus C_{n-1})$
+\end{itemize}
+The MAC, or tag $T$, is the final ciphertext block, $C_n$. \\
+
+The length-extension vulnerability arises from this iterative structure. If we know the MAC $T$ for a message $M$, we also know the final ciphertext block $C_n$. We can then append a new block, $M_{n+1}$, to the message and calculate the new MAC, $T'$, as:
+$$ T' = E_K(M_{n+1} \oplus C_n) = E_K(M_{n+1} \oplus T) $$
+The critical issue is that we can compute the new MAC $T'$ if we can get a server to encrypt the value $(M_{n+1} \oplus T)$ for us. This is exactly the scenario presented in this challenge.
+
+\subsection{Exploitation Strategy}
+
+Our strategy is to use the provided oracle to perform the final encryption step required for the new, extended message.
+
+\begin{enumerate}[itemsep=3pt,topsep=5pt]
+    \item \textbf{Define the Extension:} We want to append the string "\texttt{\&admin=true}". We must pad this string to match the AES block size (16 bytes). Let's call this new padded block $M_{\text{new}}$.
+    
+    \item \textbf{Identify the Target for Encryption:} Let the original message be $M_{\text{orig}}$ and its MAC be $T_{\text{orig}}$ (provided by the server as \texttt{original\_mac}). The new message will be $M_{\text{orig}} || M_{\text{new}}$. The valid MAC for this new message, $T_{\text{new}}$, will be $E_K(M_{\text{new}} \oplus T_{\text{orig}})$. The value inside the encryption, $(M_{\text{new}} \oplus T_{\text{orig}})$, is what we need the oracle to process.
+    
+    \item \textbf{Abuse the Oracle:} The server provides an oracle (disguised as "Möbius Hacker") that computes the MAC for any data we send it. The provided client script reveals that this oracle calculates its MAC on a single block of input, let's call it \texttt{msg}, as $E_K(\texttt{msg} \oplus IV)$. \\
+    
+    Our goal is to make the oracle return $E_K(M_{\text{new}} \oplus T_{\text{orig}})$. To do this, we need to set the oracle's internal value $(\texttt{msg} \oplus IV)$ to be equal to our target value $(M_{\text{new}} \oplus T_{\text{orig}})$.
+    $$ \texttt{msg} \oplus IV = M_{\text{new}} \oplus T_{\text{orig}} $$
+    Solving for \texttt{msg}, we get:
+    $$ \texttt{msg} = M_{\text{new}} \oplus T_{\text{orig}} \oplus IV $$
+    This is the precise value we must send to the oracle. \\
+
+    \item \textbf{Forge Credentials:} Once the oracle returns the new MAC, $T_{\text{new}}$, we can construct the full forged message, which is the original data properly padded, followed by our extension block $M_{\text{new}}$. We send this forged message along with the newly computed MAC $T_{\text{new}}$ to the server to get the flag.
+\end{enumerate}
+
+\clearpage
+
+\subsection{Implementation}
+
+The provided Python script implements this strategy perfectly.
+
+\begin{lstlisting}[language=Python, caption={Full solution script}]
+recvuntil("originally assigned: ")
+original_mac = recvline().strip()
+recvuntil("secret: ")
+iv = recvline().strip()
+
+# ===== 1. Prepare inputs and define extension block =====
+original_mac_bytes = bytes.fromhex(original_mac)
+iv_bytes = bytes.fromhex(iv)
+extension_block = pad(b"&admin=true", AES.block_size)
+
+# ===== 2. Calculate the input needed for the oracle =====
+# This is the value we want the oracle to encrypt: (M_new XOR T_orig)
+target_block_to_encrypt = strxor(extension_block, original_mac_bytes)
+
+# To get the oracle to encrypt that, we must send it (M_new XOR T_orig XOR IV)
+mobius_input_bytes = strxor(target_block_to_encrypt, iv_bytes)
+mobius_data = mobius_input_bytes.hex()
+
+# ===== 3. Query the oracle to get the new MAC =====
+recvuntil("(in hex) > ")
+sendline(mobius_data)
+recvuntil("(in hex) --> ")
+mobius_mac = recvline().strip() # This is our forged MAC, T_new
+
+# ===== 4. Construct forged credentials and send to server =====
+original_data = b"user=cs409mlearner&password=V3ry$3cur3p455"
+padded_original_data = pad(original_data, AES.block_size)
+forged_credentials_bytes = padded_original_data + extension_block
+creds = forged_credentials_bytes.hex()
+forged_mac = mobius_mac
+
+recvuntil("idenitity credentials to access the system (in hex): ")
+sendline(creds)
+recvuntil("MAC of your credentials (in hex): ")
+sendline(forged_mac)
+\end{lstlisting}
+
+\subsection{Final Flag}
+
+On running the above script, we successfully exploit the length-extension vulnerability in CBC-MAC and receive the flag:
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{53cur1ty\_f0r\_4ll\_t1m3\_4lw4y5\}}}}
+\end{center}
+\vspace{3mm}
+
+
+% \subsection{Conclusion}
+
+% This challenge was a classic demonstration of why standard CBC-MAC is insecure for variable-length messages. By understanding the underlying cryptographic process, we could leverage an oracle to perform the one computation we couldn't do ourselves (the AES encryption with the secret key). The key takeaway is that secure MACs, such as CMAC or HMAC, must be used to prevent such attacks. These constructions include additional processing on the final block to ensure that the tag cannot be controllably modified and extended.

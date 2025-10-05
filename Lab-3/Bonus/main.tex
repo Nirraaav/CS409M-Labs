@@ -1,0 +1,263 @@
+\section{Bonus Challenge: Nostradamus' Ressurection}
+
+The challenge requires us to execute a Chosen Target Forced Prefix (CTFP) collision attack. Let $f: \{0,1\}^{n} \times \{0,1\}^{b} \to \{0,1\}^{n}$ be a compression function, where $n$ is the chaining value size and $b$ is the message block size. The hash function $H$ is a simplified Merkle-Damgård construction defined as follows: for a message $M$ padded and split into $L$ blocks $m_1, m_2, \dots, m_L$, the hash is computed iteratively:
+\begin{align*}
+    h_0 &= \text{IV} \\
+    h_i &= f(h_{i-1}, m_i) \quad \text{for } i = 1, \dots, L \\
+    H(M) &= h_L
+\end{align*}
+In this challenge, $f$ is based on MD5, with $n=b=32$ bits (4 bytes). The task is to:
+\begin{enumerate}
+    \item Choose and submit a target hash value $T \in \{0,1\}^n$.
+    \item For a series of 100 server-provided forced prefixes $P_j$, find a corresponding suffix $S_j$ for each.
+    \item The condition for success is that for all $j=1, \dots, 100$, we must have $H(P_j || S_j) = T$.
+\end{enumerate}
+
+\subsection{Cryptanalysis: The Nostradamus Attack}
+The attack exploits the iterative structure of the Merkle-Damgård construction. The key insight is that if we can force the internal chaining value to a specific state after processing an arbitrary prefix, we can then control the final hash output. This is achieved by precomputing a large graph of hash states that converges to a single point, known as a diamond structure.
+
+\subsection{Phase 1 (Offline): Precomputation of the Diamond Structure}
+The core of the attack is an offline, one-time computation to build the diamond structure. This structure is a binary tree of hash states, constructed from the leaves up to a single root, where each internal node is a collision point.
+
+% \begin{center}
+%     \includegraphics[width=0.7\textwidth]{https://i.stack.imgur.com/K1b2h.png}
+%     \captionof{figure}{Conceptual diagram of a diamond structure.}
+% \end{center}
+
+\begin{enumerate}
+    \item \textbf{Level 0 (Leaves):} We choose a parameter $k$ (e.g., $k=14$). From a fixed initial state $h_{[-1]}$, we generate $2^k$ distinct leaf nodes by applying the compression function with $2^k$ unique message blocks:
+    $$h_{[0, i]} = f(h_{[-1]}, M_i), \quad \text{for } i \in \{0, \dots, 2^k-1\}$$
+
+    \item \textbf{Levels 1 to k (Internal Nodes):} We build the structure upwards. For each level $j$ from $0$ to $k-1$, we take adjacent pairs of nodes $(h_{[j, 2i]}, h_{[j, 2i+1]})$ and find a collision. This involves finding two message blocks, $M'_{2i}$ and $M'_{2i+1}$, such that:
+    $$f(h_{[j, 2i]}, M'_{2i}) = f(h_{[j, 2i+1]}, M'_{2i+1})$$
+    This common hash output becomes the parent node at the next level, $h_{[j+1, i]}$. We repeat this for all $2^{k-j-1}$ pairs at level $j$.
+    
+    \item \textbf{The Root ($h_{[k, 0]}$):} After $k$ levels of collisions, all paths converge to a single root hash.
+\end{enumerate}
+The collisions are found efficiently using a birthday attack. For an $n$-bit hash output, the birthday paradox states that a collision can be found with high probability in $O(2^{n/2})$ time. For $n=32$, this requires $\approx 2^{16}$ operations, which is highly feasible.
+
+\subsection{Phase 2 (Online): Message Forgery}
+Once the diamond structure (containing all nodes $h_{[j,i]}$ and the message blocks connecting them) is stored, we can perform the online attack.
+
+\begin{enumerate}
+    \item \textbf{Target Hash Selection:} The target hash $T$ is not arbitrary. We define it as the hash of the diamond's root, $h_{[k, 0]}$, with a final padding block, $M_{\text{pad}}$:
+    $$ T = f(h_{[k, 0]}, M_{\text{pad}}) $$
+    This simplifies our goal to finding a message suffix that steers the hash computation to the internal state $h_{[k, 0]}$.
+
+    \item \textbf{Bridging and Linking:} For a given forced prefix $P$, we first compute its hash state, $c_P = H(P')$, where $P'$ is the prefix padded with a "bridge" to align it to a block boundary. Next, we must "link" this state to the diamond. We do this by finding a "linking block," $M_{\text{link}}$, such that $h_{\text{link}} = f(c_P, M_{\text{link}})$ is a node within our precomputed diamond structure. The probability of a random hash output being in our diamond is $\frac{2^{k+1}-1}{2^n}$. Thus, we expect to find a link in $\frac{2^n}{2^{k+1}-1}$ trials. For $n=32, k=14$, this is approximately $2^{32}/2^{15} = 2^{17}$, which is very fast.
+
+    \item \textbf{Path Traversal:} Once we find a link to a node $h_{\text{link}}$ in the diamond, we can retrieve the precomputed sequence of message blocks, $M_{\text{path}}$, that leads from $h_{\text{link}}$ to the root $h_{[k, 0]}$.
+
+    \item \textbf{Message Assembly:} The final message is the concatenation:
+    $$ \text{Message} = P' || M_{\text{link}} || M_{\text{path}} $$
+    By construction, $H(\text{Message})$ will result in the internal state $h_{[k, 0]}$. The server's final padding step will apply $M_{\text{pad}}$, yielding our chosen target $T$.
+\end{enumerate}
+
+\subsection{Implementation Details}
+The attack is implemented in two scripts: one for the extensive precomputation and one for the online solution.
+
+\subsection{Precomputation Script}
+This script builds and saves the diamond structure using multiprocessing to accelerate the collision-finding process.
+\begin{lstlisting}[language=Python, caption={precomputation.py}]
+import os
+import pickle
+from hashlib import md5
+from multiprocessing import Pool, cpu_count
+from tqdm import tqdm
+
+# --- Configuration ---
+BLOCK_SIZE = 4
+IV = b"\x42" * BLOCK_SIZE
+K = 14  # Diamond structure parameter. k=14 provides a good balance.
+NUM_LEAVES = 1 << K
+H_MINUS_1 = b'\x00' * BLOCK_SIZE
+BIRTHDAY_N = 1 << (32 // 2) # For 32-bit hash, we need 2^16 trials
+
+def _compress(chain, block):
+    return md5(chain + block).digest()[:BLOCK_SIZE]
+
+def find_collision(args):
+    """Finds m1, m2 such that compress(c1, m1) == compress(c2, m2)"""
+    c1, c2 = args
+    hashes = {}
+    # Generate hashes from the first chain value
+    for i in range(BIRTHDAY_N):
+        m1 = i.to_bytes(BLOCK_SIZE, 'little')
+        h = _compress(c1, m1)
+        hashes[h] = m1
+    
+    # Find a match from the second chain value
+    j = 0
+    while True:
+        m2 = j.to_bytes(BLOCK_SIZE, 'little')
+        h = _compress(c2, m2)
+        if h in hashes:
+            m1 = hashes[h]
+            return c1, m1, c2, m2, h
+        j += 1
+
+filepath = f'diamond_k{K}.pkl'
+if os.path.exists(filepath):
+    print(f"Precomputed diamond structure already exists at {filepath}.")
+    exit()
+
+print(f"Building diamond structure for k={K}. This will take a significant amount of time...")
+
+diamond_nodes = set()
+diamond_path = {}  # Maps: child_hash -> (parent_hash, message_block)
+
+# Level 0: Generate leaf nodes from a common ancestor
+print("Generating level 0...")
+level_nodes = []
+for i in tqdm(range(NUM_LEAVES)):
+    m = i.to_bytes(BLOCK_SIZE, 'little')
+    h = _compress(H_MINUS_1, m)
+    level_nodes.append(h)
+    diamond_nodes.add(h)
+
+# Subsequent levels: Pair up nodes and find collisions to form the next level
+for level in range(K):
+    print(f"Building level {level + 1}/{K}...")
+    num_pairs = len(level_nodes) // 2
+    tasks = [(level_nodes[2 * i], level_nodes[2 * i + 1]) for i in range(num_pairs)]
+    
+    next_level_nodes = [None] * num_pairs
+    
+    with Pool(processes=cpu_count()) as pool:
+        results = list(tqdm(pool.imap_unordered(find_collision, tasks), total=num_pairs))
+
+    for (c1, m1, c2, m2, h_collision) in results:
+        # Find the correct index in the next level (since imap_unordered is used)
+        original_idx1 = level_nodes.index(c1)
+        original_idx2 = level_nodes.index(c2)
+        pair_idx = min(original_idx1, original_idx2) // 2
+
+        next_level_nodes[pair_idx] = h_collision
+        diamond_nodes.add(h_collision)
+        diamond_path[c1] = (h_collision, m1)
+        diamond_path[c2] = (h_collision, m2)
+
+    level_nodes = next_level_nodes
+
+h_root = level_nodes[0]
+print(f"Diamond construction complete. Root hash: {h_root.hex()}")
+
+data_to_save = {'k': K, 'h_root': h_root, 'diamond_nodes': diamond_nodes, 'diamond_path': diamond_path}
+with open(filepath, 'wb') as f:
+    pickle.dump(data_to_save, f)
+print(f"Diamond structure saved to {filepath}")
+\end{lstlisting}
+
+\subsection{Solution Script}
+This script loads the precomputed diamond and performs the online attack for all 100 trials.
+\begin{lstlisting}[language=Python, caption={solution.py}]
+from pwn import *
+from hashlib import md5
+from Crypto.Util.Padding import pad
+import pickle
+from tqdm import tqdm
+
+HOST = "0.cloud.chals.io"
+PORT = 25097
+
+target = remote(HOST, PORT)
+
+# ===== LightHash implementation (must match server) =====
+class LightHash:
+    block_size = 4
+    iv = b"\x42" * block_size
+
+    @staticmethod
+    def _compress(chain: bytes, block: bytes) -> bytes:
+        return md5(chain + block).digest()[:LightHash.block_size]
+
+    @staticmethod
+    def process_blocks(initial_chain, data_blocks):
+        chain = initial_chain
+        for block in data_blocks:
+            chain = LightHash._compress(chain, block)
+        return chain
+
+# ===== Load Precomputed Data =====
+K = 14 # Must match the precomputation file
+print(f"Loading precomputed diamond_k{K}.pkl...")
+with open(f'diamond_k{K}.pkl', 'rb') as f:
+    diamond_data = pickle.load(f)
+h_root = diamond_data['h_root']
+diamond_nodes = diamond_data['diamond_nodes']
+diamond_path = diamond_data['diamond_path']
+print("Data loaded successfully.")
+
+# ===== Calculate Target Hash =====
+# A message with length multiple of 4 gets a b'\x04\x04\x04\x04' padding block.
+M_pad = (LightHash.block_size).to_bytes(1, 'big') * LightHash.block_size
+target_hash_bytes = LightHash._compress(h_root, M_pad)
+target_hash_hex = target_hash_bytes.hex()
+print(f"Calculated Target Hash: {target_hash_hex}")
+
+# ===== Send Target Hash =====
+target.recvuntil(b"Give me your target hash (in hex): ")
+target.sendline(target_hash_hex.encode())
+
+# ===== Main Exploit Logic =====
+def get_cpft_message(prefix: bytes) -> bytes:
+    # 1. Bridge: Align prefix to a block boundary
+    rem = len(prefix) % LightHash.block_size
+    bridge_len = (LightHash.block_size - rem) % LightHash.block_size
+    bridge = b'\x00' * bridge_len
+    p_aligned = prefix + bridge
+
+    # 2. Process aligned prefix to get intermediate chain value
+    p_blocks = [p_aligned[i:i+LightHash.block_size] for i in range(0, len(p_aligned), LightHash.block_size)]
+    c_after_prefix = LightHash.process_blocks(LightHash.iv, p_blocks)
+
+    # 3. Link to diamond by finding a message block that hashes to a known node
+    m_link, h_link = None, None
+    for i in range(1 << 20): # Set a reasonable limit for the search
+        m_try = i.to_bytes(LightHash.block_size, 'little')
+        h_try = LightHash._compress(c_after_prefix, m_try)
+        if h_try in diamond_nodes:
+            m_link, h_link = m_try, h_try
+            break
+    
+    if m_link is None:
+        raise Exception("Could not find a link to the diamond structure.")
+
+    # 4. Construct path from the link node to the root
+    m_path_list = []
+    curr_h = h_link
+    while curr_h != h_root:
+        parent_h, msg_block = diamond_path[curr_h]
+        m_path_list.append(msg_block)
+        curr_h = parent_h
+    m_path = b''.join(m_path_list)
+
+    # 5. Assemble final message
+    suffix = bridge + m_link + m_path
+    message = prefix + suffix
+    return message
+
+# ===== Interact with Server for 100 Trials =====
+NUM_TRIALS = 100
+for i in tqdm(range(NUM_TRIALS), desc="Solving trials"):
+    target.recvuntil(b"Custom Prefix: ")
+    custom_prefix = bytes.fromhex(target.recvline().strip().decode())
+    target.recvuntil(b"Enter your message: ")
+    
+    message = get_cpft_message(custom_prefix)
+    target.sendline(message.hex().encode())
+
+target.interactive()
+\end{lstlisting}
+
+\subsection{Final Flag}
+
+The final flag obtained after successfully completing all 100 trials is:
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{m1chel\_d3\_n05tr4d4mu5\}}}}
+\end{center}
+\vspace{3mm}
+
+% \subsection{Conclusion}
+% The Nostradamus attack is a powerful demonstration of a structural weakness inherent in the simplified Merkle-Damgård design. It illustrates that even with a secure underlying compression function, the overall hash construction can be vulnerable to pre-image attacks on its internal states. The attack's effectiveness hinges on a one-time, albeit massive, precomputation, after which forging messages for any prefix becomes computationally trivial. Modern hash standards like SHA-3 (Keccak) utilize different constructions (e.g., the sponge construction) which are not vulnerable to this class of attack, and older standards like SHA-2 incorporate robust length-padding and finalization steps that mitigate such vulnerabilities.

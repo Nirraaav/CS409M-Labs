@@ -12,7 +12,7 @@ def compare_digests(dig1, dig2):
         return False
     for idx in range(len(dig1)):
         if dig1[idx] == dig2[idx]:
-            sleep(1)
+            sleep(0.1)
         else:
             return False
     return True

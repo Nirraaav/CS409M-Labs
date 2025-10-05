@@ -1,0 +1,102 @@
+\section{Challenge 3: Tick-Tock on the HMAC}
+
+The challenge requires us to perform a timing attack to recover the first $10$ hexadecimal characters of an HMAC digest. The server computes an HMAC for a message we provide. When we submit a guess for the HMAC, the server compares our guess to the correct HMAC using a standard, non-constant-time string comparison function. \\
+
+This insecure comparison function exits early as soon as it finds a mismatch. To make the attack practical, the server introduces an artificial delay of $1$ second for each correctly matching character at the beginning of the HMAC. Our task is to use this timing information to reconstruct the HMAC prefix byte by byte. \\
+
+\subsection{Vulnerability Analysis: Timing Side-Channel}
+The core vulnerability is the use of a standard string comparison function for cryptographic secrets. Functions like Python's \texttt{==} operator are optimized for speed. They compare strings byte by byte and return \texttt{false} immediately upon finding the first difference. \\
+
+This "early exit" behavior creates a side-channel. The execution time of the comparison function becomes dependent on the content of the input.
+\begin{itemize}
+    \item If the first character of our guess is wrong, the function exits almost instantly.
+    \item If the first character is correct but the second is wrong, the function takes slightly longer.
+    \item If the first $N$ characters are correct, the function takes approximately $N$ times longer than if only the first character was correct.
+\end{itemize}
+
+The server's artificial $1$-second delay for each correct byte makes this timing difference easily measurable. A guess that matches the first $k$ bytes of the correct HMAC will cause a server response delay of approximately $k$ seconds.
+
+\subsection{Exploitation Strategy}
+The strategy is to build the correct HMAC prefix one character at a time by finding the character that maximizes the server's response time at each position.
+
+\begin{enumerate}
+    \item \textbf{Initialize:} Start with an empty known prefix string, \texttt{known\_prefix = ""}.
+    
+    \item \textbf{Iterate for each character:} We need to find 10 characters, so we will loop 10 times. In each iteration $i$ (from 0 to 9), we will discover the $(i+1)^{\text{th}}$ character of the HMAC.
+    
+    \item \textbf{Brute-force one character:} For the current position, try every possible hexadecimal character (\texttt{'0'} through \texttt{'f'}). For each character \texttt{c} in this set:
+    \begin{enumerate}
+        \item Construct a guess: \texttt{guess = known\_prefix + c}. We pad this guess to the required length (10) so the server accepts it.
+        \item Send the guess to the server and measure the round-trip time.
+    \end{enumerate}
+    
+    \item \textbf{Identify the correct character:} The character \texttt{c} that resulted in the longest response time is the correct character for the current position. For example, if we are guessing the third character and the correct HMAC starts with \texttt{a2f...}, the guess \texttt{a2f0000000} will take $\approx 3$ seconds to process, while any other guess like \texttt{a2e0000000} will only take $\approx 2$ seconds.
+    
+    \item \textbf{Append and repeat:} Append the newly found correct character to \texttt{known\_prefix} and repeat the process for the next position.
+    
+    \item \textbf{Submit Final HMAC:} After $10$ iterations, \texttt{known\_prefix} will contain the correct $10$-character HMAC. Submitting this final value will solve the challenge.
+\end{enumerate}
+
+\subsection{Implementation}
+The provided Python script executes this strategy. It systematically iterates through each character position and each possible hex value, using \texttt{time.time()} to measure the delay and identify the correct character.
+
+\begin{lstlisting}[language=Python, caption={Full solution script}]
+def send_guess(hmac_guess : str) -> int:
+    recvuntil("omniscience: ")
+    sendline(hmac_guess)
+    resp = recvline()
+    if "omniscient" in resp:
+        recvline()
+        return 1
+    else:
+        return -1
+
+recvuntil("of length ")
+msg_len = int(recvuntil(" ")[:-1])
+
+# The message content doesn't matter, just its length
+msg = os.urandom(msg_len).hex()
+recvuntil("in hex): ")
+sendline(msg)
+
+known_prefix = ""
+HEX_CHARS = "0123456789abcdef"
+TARGET_LEN = 10
+
+# Iterate 10 times to find all 10 characters
+for i in range(TARGET_LEN):
+    max_duration = -1.0
+    best_char = ''
+
+    # Try every possible hex character for the next position
+    for char_to_guess in HEX_CHARS:
+        # Construct a full guess, padded to 10 chars
+        current_guess = (known_prefix + char_to_guess).ljust(TARGET_LEN, '0')
+
+        # Measure the time it takes for the server to respond
+        start_time = time.time()
+        send_guess(current_guess)
+        end_time = time.time()
+        duration = end_time - start_time
+        
+        # The character that results in the longest delay is the correct one
+        if duration > max_duration:
+            max_duration = duration
+            best_char = char_to_guess
+
+    # Append the correct character to our known prefix
+    known_prefix += best_char
+    log.info(f"Found character {i + 1}: {best_char}. Current prefix: {known_prefix}")
+
+# Send the final correct guess to get the flag
+log.success(f"Final 10-character HMAC prefix found: {known_prefix}")
+send_guess(known_prefix)
+\end{lstlisting}
+
+\subsection{Final Flag}
+
+\vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{53cur1ty\_f0r\_4ll\_t1m3\_4lw4y5\}}}}
+\end{center}
+\vspace{3mm}

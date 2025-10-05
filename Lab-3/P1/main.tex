@@ -1,0 +1,90 @@
+\section{Challenge 1: \texttt{openssl} Sorcery}
+
+The objective of the challenge is to use \texttt{openssl} to calculate various MAC digests on a provided file, \texttt{message.txt}. A secret key and an Initialization Vector (IV) are provided in \texttt{key.hex} and \texttt{iv.hex}, respectively.
+
+The required computations are:
+\begin{enumerate}[itemsep=3pt,topsep=5pt]
+    \item \textbf{MAC1:} The HMAC of \texttt{message.txt} with the SHA256 digest.
+    \item \textbf{MAC2:} The CMAC of \texttt{message.txt} with the AES-128 cipher in CBC mode.
+    \item \textbf{MAC3:} The GMAC of \texttt{message.txt} with the AES-128 cipher in GCM mode.
+\end{enumerate}
+
+The final flag must be submitted in the format \texttt{cs409m\{MAC1\_MAC2\_MAC3\}}, where each MAC is the hexadecimal representation of the digest.
+
+\subsection{Analysis and Solution Strategy}
+
+A Message Authentication Code (MAC) is a short piece of information used to authenticate a message and ensure its integrity and authenticity. This challenge tests our ability to use the \texttt{openssl mac} command to generate three distinct types of MACs.
+
+\begin{itemize}[itemsep=3pt,topsep=5pt]
+    \item \textbf{HMAC} (Hash-based MAC): Constructed from a cryptographic hash function (SHA256 in this case) combined with a secret key.
+    \item \textbf{CMAC} (Cipher-based MAC): Constructed from a block cipher (AES-128 in this case). It provides security guarantees similar to HMAC.
+    \item \textbf{GMAC} (Galois MAC): The authentication-only variant of the GCM (Galois/Counter Mode) mode of operation for block ciphers. It is very efficient and widely used.
+\end{itemize}
+
+The solution involves crafting three separate \texttt{openssl} commands, one for each MAC type, ensuring the correct algorithms, keys, and IVs are specified.
+
+\subsection{Step-by-Step Solution}
+
+We will construct the command for each MAC and then combine them into a single shell script, using the template commands given in the supplementary reference document.
+
+\subsection{Step 1: Compute HMAC-SHA256 (MAC1)}
+For HMAC, we use the \texttt{-digest} option to specify the hash function (SHA256) and the \texttt{-macopt hexkey:...} option for the key.
+
+\begin{lstlisting}[language=bash, caption={Command to compute HMAC-SHA256}]
+openssl mac -in message.txt -digest sha256 -macopt hexkey:$(cat key.hex) hmac
+\end{lstlisting}
+
+The output of this command gives us the value for \texttt{MAC1}.
+
+\subsection{Step 2: Compute CMAC-AES-128 (MAC2)}
+For CMAC, we use the \texttt{-cipher} option to specify the block cipher (AES-128 in CBC mode).
+
+\begin{lstlisting}[language=bash, caption={Command to compute CMAC-AES-128}]
+openssl mac -in message.txt -cipher aes-128-cbc -macopt hexkey:$(cat key.hex) cmac
+\end{lstlisting}
+
+This command yields the value for \texttt{MAC2}.
+
+\subsection{Step 3: Compute GMAC-AES-128 (MAC3)}
+GMAC is a mode of AES and, like GCM, requires an Initialization Vector (IV) in addition to the key. We provide the IV using the \texttt{-macopt hexiv:...} option.
+
+\begin{lstlisting}[language=bash, caption={Command to compute GMAC-AES-128}]
+openssl mac -in message.txt -cipher aes-128-gcm -macopt hexkey:$(cat key.hex) -macopt hexiv:$(cat iv.hex) gmac
+\end{lstlisting}
+
+This final command gives us the value for \texttt{MAC3}.
+
+\subsection{Assembling the Flag}
+To get the flag, we need to capture the output of each command, extract the hexadecimal digest, and concatenate them with underscores inside the flag format. The provided script automates this process perfectly.
+
+\subsection{Complete Solution Script}
+The following shell script reads the key and IV, computes the three MACs, and prints the flag in the required format.
+
+\begin{lstlisting}[language=bash, caption={Full solution script}]
+#!/bin/bash
+
+# Read the key and IV from their respective files
+KEY=$(cat key.hex)
+IV=$(cat iv.hex)
+
+# Compute the three MACs and store them in variables
+MAC1=$(openssl mac -in message.txt -digest sha256 -macopt hexkey:$KEY hmac)
+MAC2=$(openssl mac -in message.txt -cipher aes-128-cbc -macopt hexkey:$KEY cmac)
+MAC3=$(openssl mac -in message.txt -cipher aes-128-gcm -macopt hexkey:$KEY -macopt hexiv:$IV gmac)
+
+# Print the final flag
+echo "cs409m{${MAC1}_${MAC2}_${MAC3}}"
+\end{lstlisting}
+
+Running this script in a directory containing \texttt{message.txt}, \texttt{key.hex}, and \texttt{iv.hex} will produce the flag.
+
+\subsection{Final Flag}
+
+The final flag, after executing the script, is: \\
+
+\begin{center}
+\noindent\boxed{
+\parbox{0.9\textwidth}{
+\ttfamily\bfseries
+cs409m\{\seqsplit{68C1718E0E9CAA0EBF3395B9EC3CEC3C4A31E0AB87564345DC5F933728E900B5}\_\seqsplit{46A78DD3690BD4F7AA3813736DD882A6}\_\seqsplit{97D596BEE59EA7321F159B9E7E418899}\}}}
+\end{center}

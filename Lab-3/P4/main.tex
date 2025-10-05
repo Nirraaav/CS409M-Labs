@@ -1,0 +1,113 @@
+\section{Challenge 4: Commitment Issues}
+
+The server constructs a Merkle tree where each leaf corresponds to a single character of a secret flag. The length of the flag, $n$, is guaranteed to be a power of two. We are given the Merkle root hash and are allowed to make $n/4$ queries. A query for a specific index $i$ returns the character at that index, \texttt{flag[i]}, and its corresponding Merkle proof. The proof is a list of sibling hashes required to reconstruct the path to the root. The mission is to recover the entire flag.
+
+\subsection{Vulnerability Analysis: Information Leakage in Merkle Proofs}
+A Merkle proof is designed to prove that a specific piece of data is part of a larger dataset without revealing the entire dataset. For a leaf at index $i$, the proof consists of the sibling nodes along the path from the leaf to the root. \\
+
+The vulnerability stems from the fact that these sibling hashes are not random, opaque values. They are the roots of other subtrees within the main tree. If the data at the leaves of these subtrees comes from a small, known set (like printable ASCII characters), we can perform a brute-force or pre-image attack to discover the original data that created those hashes. \\
+
+Consider a block of four leaves representing flag characters: $f_i, f_{i+1}, f_{i+2}, f_{i+3}$.
+\begin{itemize}[itemsep=3pt,topsep=5pt]
+    \item The hash of the first two leaves is $h_{[i, i+1]} = H(H(f_i) || H(f_{i+1}))$.
+    \item The hash of the next two is $h_{[i+2, i+3]} = H(H(f_{i+2}) || H(f_{i+3}))$.
+\end{itemize}
+When we request a proof for index $i$, we are given $f_i$ directly. The proof will necessarily contain the sibling hashes on its path to the root. The first two sibling hashes provided will be:
+\begin{enumerate}[itemsep=3pt,topsep=5pt]
+    \item $H(f_{i+1})$: The sibling of the leaf hash $H(f_i)$.
+    \item $h_{[i+2, i+3]}$: The sibling of the node hash $h_{[i, i+1]}$.
+\end{enumerate}
+By receiving these two hashes, we gain enough information to brute-force the values of $f_{i+1}, f_{i+2},$ and $f_{i+3}$.
+
+\subsection{Exploitation Strategy}
+With a query limit of $n/4$, we must recover 4 characters for each query we make. The strategy is to iterate through the flag in blocks of 4. For each block, starting at index $i$, we perform one query.
+
+\begin{enumerate}[itemsep=3pt,topsep=5pt]
+    \item \textbf{Query:} Request the Merkle proof for index $i$. This returns the value $f_i$ and a list of proof hashes.
+
+    \item \textbf{Recover Character 1 ($f_i$):} The value of the character at index $i$ is returned directly by the query.
+
+    \item \textbf{Recover Character 2 ($f_{i+1}$):} The proof list contains the hash of the sibling leaf, which is $H(f_{i+1})$. Since the character set is small (printable ASCII), we can pre-compute the hashes of all possible characters. We then look up the received hash in our pre-computed table to find $f_{i+1}$.
+
+    \item \textbf{Recover Characters 3 \& 4 ($f_{i+2}, f_{i+3}$):} The next hash in the proof is $h_{[i+2, i+3]} = H(H(f_{i+2}) || H(f_{i+3}))$. We can perform a nested brute-force attack: for every possible pair of characters $(c_1, c_2)$, we compute $H(H(c_1) || H(c_2))$ and compare it to the received hash. The matching pair reveals $f_{i+2}$ and $f_{i+3}$.
+
+    \item \textbf{Iterate:} We repeat this process for $i = 0, 4, 8, \dots, n-4$. With $n/4$ queries, we can successfully recover all $n$ characters.
+\end{enumerate}
+
+\subsection{Implementation}
+The following Python script implements this strategy. It includes helper functions to perform the single and double brute-force attacks efficiently, aided by pre-computation.
+
+\begin{lstlisting}[language=Python, caption={Full solution script}]
+def get_proof(index : int) -> tuple[int, list[str]]:
+    recvuntil(f"-{DATA_LEN-1}: ")
+    sendline(str(index))
+    recvuntil("Value: ")
+    val = int(recvline().strip())
+    recvuntil("Proof: ")
+    proof = eval(recvline().strip())
+    return val, proof
+
+recvuntil("Data Length: ")
+DATA_LEN = int(recvline().strip())
+recvuntil("Root Hash: ")
+ROOT_HASH = recvline().strip()
+
+POSSIBLE_CHARS_BYTES = [c.encode() for c in string.printable]
+
+single_char_hash_map = {sha256(c).hexdigest(): c for c in POSSIBLE_CHARS_BYTES}
+inner_hash_map = {c: sha256(c).digest() for c in POSSIBLE_CHARS_BYTES}
+
+def find_char_by_hash(target_hash_hex: str) -> bytes:
+    return single_char_hash_map.get(target_hash_hex)
+
+def find_char_pair_by_hash(target_hash_hex: str) -> tuple[bytes, bytes]:
+    target_hash_bytes = bytes.fromhex(target_hash_hex)
+    for c1 in POSSIBLE_CHARS_BYTES:
+        h1 = inner_hash_map[c1]
+        for c2 in POSSIBLE_CHARS_BYTES:
+            h2 = inner_hash_map[c2]
+            combined_hash = sha256(h1 + h2).digest()
+            if combined_hash == target_hash_bytes:
+                return c1, c2
+    return None, None
+
+recovered_flag = bytearray(DATA_LEN)
+
+for i in range(0, DATA_LEN, 4):    
+    val, proof = get_proof(i)
+    
+    char1 = bytes([val])
+    recovered_flag[i] = val
+    log.info(f"Found char at index {i}: {char1.decode()}")
+
+    hash_of_char2 = proof[-1]
+    char2 = find_char_by_hash(hash_of_char2)
+    recovered_flag[i+1] = char2[0]
+    log.info(f"Found char at index {i+1}: {char2.decode()}")
+
+    hash_of_pair = proof[-2]
+    char3, char4 = find_char_pair_by_hash(hash_of_pair)
+    recovered_flag[i+2] = char3[0]
+    recovered_flag[i+3] = char4[0]
+    log.info(f"Found char at index {i+2}: {char3.decode()}")
+    log.info(f"Found char at index {i+3}: {char4.decode()}")
+
+data = bytes(recovered_flag)
+log.success(f"Successfully recovered the full flag: {data.decode()}")
+
+recvuntil("(in hex): ")
+sendline(data.hex())
+recvline()
+target.close()
+\end{lstlisting}
+
+\subsection{Final Flag}
+Having executed the above script, we successfully recovered the entire flag:
+% \vspace{3mm}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{maybe\_you\_don't\_know\_what's\_lost\_'til\_you\_find\_it\_merkle!\}}}}
+\end{center}
+% \vspace{3mm}
+
+\subsection{Collision Resistance Revisited}
+We performed a \textbf{pre-image attack}. Given a hash output $h$, we found an input $x$ such that $H(x) = h$. Our attack was only successful because the domain of possible inputs (the set of printable characters) was extremely small. The vulnerability, therefore, was not in the hash function itself but in the protocol's design, which revealed internal hashes of data chosen from a tiny, predictable set.
