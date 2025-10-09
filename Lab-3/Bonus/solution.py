@@ -27,8 +27,8 @@ class LightHash:
 
 # ===== Load Precomputed Data =====
 K = 14 # Must match the precomputation file
-print(f"Loading precomputed diamond_k{K}-new.pkl...")
-with open(f'diamond_k{K}-new.pkl', 'rb') as f:
+print(f"Loading precomputed diamond_K{K}.pkl...")
+with open(f'diamond_K{K}.pkl', 'rb') as f:
     diamond_data = pickle.load(f)
 h_root = diamond_data['h_root']
 diamond_nodes = diamond_data['diamond_nodes']

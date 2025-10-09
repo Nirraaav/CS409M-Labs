@@ -3,7 +3,7 @@ from hashlib import sha256
 from Crypto.Random import get_random_bytes, random
 from time import sleep
 
-FLAG = "REDACTED"
+FLAG = "REDACTED123456"
 
 hmac_key = get_random_bytes(16)
 

@@ -109,5 +109,25 @@ Having executed the above script, we successfully recovered the entire flag:
 \end{center}
 % \vspace{3mm}
 
-\subsection{Collision Resistance Revisited}
-We performed a \textbf{pre-image attack}. Given a hash output $h$, we found an input $x$ such that $H(x) = h$. Our attack was only successful because the domain of possible inputs (the set of printable characters) was extremely small. The vulnerability, therefore, was not in the hash function itself but in the protocol's design, which revealed internal hashes of data chosen from a tiny, predictable set.
+% \subsection{Collision Resistance Revisited}
+% We performed a \textbf{pre-image attack}. Given a hash output $h$, we found an input $x$ such that $H(x) = h$. Our attack was only successful because the domain of possible inputs (the set of printable characters) was extremely small. The vulnerability, therefore, was not in the hash function itself but in the protocol's design, which revealed internal hashes of data chosen from a tiny, predictable set.
+
+\subsection{Collision Resistance Analysis}
+The challenge poses a critical question: \textit{"Did we really violate the collision resistance of the hash function in solving this challenge?"} \\
+
+\textbf{The answer is no.} We did not violate collision resistance, but we did successfully mount a pre-image attack due to a flaw in the protocol's design. Let's define the terms formally:
+\begin{itemize}[itemsep=3pt,topsep=5pt]
+    \item \textbf{Collision Resistance:} A hash function $H$ is collision-resistant if it is computationally infeasible to find two distinct inputs $x \neq y$ such that $H(x) = H(y)$. Our attack never involved finding such a pair.
+    \item \textbf{Pre-image Resistance (First Pre-image):} A hash function $H$ is pre-image resistant if, given a hash output $h$, it is computationally infeasible to find any input $x$ such that $H(x) = h$.
+\end{itemize}
+
+Our attack falls into the second category. For example, when we were given the hash $h_{i+1}$ from the Merkle proof, our goal was to find the input $f_{i+1}$ such that $H(f_{i+1}) = h_{i+1}$. This is, by definition, a pre-image attack. \\
+
+The reason this typically "infeasible" attack was successful is not because the hash function itself is weak, but because the {domain of the inputs was extremely small}. The set of possible flag characters is limited to printable ASCII characters (around 100 possibilities). A brute-force search over such a small set is trivial. \\
+
+Therefore, the vulnerability lies not in the cryptographic primitive ($H$), but in the {protocol} that uses it. The protocol makes two mistakes:
+\begin{enumerate}[itemsep=3pt,topsep=5pt]
+    \item It applies a cryptographic hash function to low-entropy inputs from a small, predictable set.
+    \item It reveals the hash outputs (commitments) of this low-entropy data to the user.
+\end{enumerate}
+This combination allows an attacker to reverse the commitments and recover the original data without ever breaking the fundamental security properties of the hash function in a general-purpose context.
