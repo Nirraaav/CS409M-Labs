@@ -1,0 +1,1 @@
+openssl pkeyutl -decrypt -pkeyopt rsa_padding_mode:oaep -inkey priv.pem < cipher.bin
