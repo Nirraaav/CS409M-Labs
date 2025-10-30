@@ -1,0 +1,110 @@
+CONNECTED(00000003)
+---
+Certificate chain
+ 0 s:CN = *.cse.iitb.ac.in
+   i:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = RapidSSL TLS RSA CA G1
+   a:PKEY: rsaEncryption, 2048 (bit); sigalg: RSA-SHA256
+   v:NotBefore: Jan  7 00:00:00 2025 GMT; NotAfter: Jan 20 23:59:59 2026 GMT
+ 1 s:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = RapidSSL TLS RSA CA G1
+   i:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = DigiCert Global Root G2
+   a:PKEY: rsaEncryption, 2048 (bit); sigalg: RSA-SHA256
+   v:NotBefore: Nov  2 12:24:33 2017 GMT; NotAfter: Nov  2 12:24:33 2027 GMT
+---
+Server certificate
+-----BEGIN CERTIFICATE-----
+MIIGMDCCBRigAwIBAgIQDd/B76FQmTgHYbv/i/FKojANBgkqhkiG9w0BAQsFADBg
+MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
+d3cuZGlnaWNlcnQuY29tMR8wHQYDVQQDExZSYXBpZFNTTCBUTFMgUlNBIENBIEcx
+MB4XDTI1MDEwNzAwMDAwMFoXDTI2MDEyMDIzNTk1OVowGzEZMBcGA1UEAwwQKi5j
+c2UuaWl0Yi5hYy5pbjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAMM9
+lAHpmRQPY7TUaSbBdsr4+MNcRhEPly7rmmKQhORYMI7tUtIXSbWNgcZr1VelrXbD
+ejzTBPSX7x91fr36v1AT6mJHjXUE19QxxeNOFUVLIKs0DusBHBTYIvXOvMY8F1/u
+bdRtbdLdnGDYaCT7alduMMMO5UzzA7Ly2twz8A2TI7O30XW1CnRTUE8zgbI/wQyf
+py++2B0yP4D2iUy8NFkkr1VYIlZufzyoZB51nvEX7CydstbpjM6WZmu4+RUttm2R
+F0GXjDtqWusbK68Wgc0blbfllF7/q7QTJJsBQ9UYYQ7U27mfks5ELuYaCAxAj4aq
+LVeAMLZg0H9Xaosd3FcCAwEAAaOCAykwggMlMB8GA1UdIwQYMBaAFAzbbIJJD0pn
+CrgU7nrESFKI61Y4MB0GA1UdDgQWBBRconADj4TroKczCW6C28Do24d1izArBgNV
+HREEJDAighAqLmNzZS5paXRiLmFjLmlugg5jc2UuaWl0Yi5hYy5pbjA+BgNVHSAE
+NzA1MDMGBmeBDAECATApMCcGCCsGAQUFBwIBFhtodHRwOi8vd3d3LmRpZ2ljZXJ0
+LmNvbS9DUFMwDgYDVR0PAQH/BAQDAgWgMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggr
+BgEFBQcDAjA/BgNVHR8EODA2MDSgMqAwhi5odHRwOi8vY2RwLnJhcGlkc3NsLmNv
+bS9SYXBpZFNTTFRMU1JTQUNBRzEuY3JsMHYGCCsGAQUFBwEBBGowaDAmBggrBgEF
+BQcwAYYaaHR0cDovL3N0YXR1cy5yYXBpZHNzbC5jb20wPgYIKwYBBQUHMAKGMmh0
+dHA6Ly9jYWNlcnRzLnJhcGlkc3NsLmNvbS9SYXBpZFNTTFRMU1JTQUNBRzEuY3J0
+MAwGA1UdEwEB/wQCMAAwggF+BgorBgEEAdZ5AgQCBIIBbgSCAWoBaAB2AA5XlLzz
+rqk+MxssmQez95Dfm8I9cTIl3SGpJaxhxU4hAAABlD9XrhcAAAQDAEcwRQIhAMFY
+/pEhLyrjKBcjgLL/FsQYIa2ZoGlyQVV1YsWb9FY9AiBmwCyZb5Uv9ouaUOVOTuzH
+n6sfJblvyu4gxus9cCfAtgB1AGQRxGykEuyniRyiAi4AvKtPKAfUHjUnq+r+1QPJ
+fc3wAAABlD9XrecAAAQDAEYwRAIgEf7WqT6Q64BaZaAlV4MA91WKyOco/QGSH1S+
+o6hEryoCICav1TkNUErVfPBcWyTKTXzzBcciChwJy9k2vxukRcDUAHcASZybad4d
+fOz8Nt7Nh2SmuFuvCoeAGdFVUvvp6ynd+MMAAAGUP1et+QAABAMASDBGAiEAwrmP
+sUwHDXS+UsAUJZS4rq7SaTt+0tTRyuQgcZ5PbLYCIQD4nGz9XuCJkWFGoPLbQM7u
+N5Ip+qGzCcED7y0x3dglzTANBgkqhkiG9w0BAQsFAAOCAQEAb4mA1a/2LVzfEcye
+kiLENJlu/u9/IIlewZqg2crqpYZcIs9tFDy3E9Wu2QbQFOfl+z4ZUNBArakWzC51
+qnurhHdgTttpSm5UZG0URLEvn+EpOTsN92B+p/Ny55GphyzKjuJQciTy471NmwGW
+n32Sq+HEj4AloXGQJqfkT08x/ZWjWGIrp88B26QZOYsPaJl76J8C1moyUhW/NqVF
+NhERDAPGQ+fujg/wklieVkEN6tpJxxKJc9LCfEcFrknBy1Feasxmhi0D9QBDcgH0
+xkvBtSjW7Qxv8mxLmSKIWJvF/fNE4H3Ws37lu+CAH4xcXVYul1SjBk4JjgaYLtyb
+FiRnFw==
+-----END CERTIFICATE-----
+subject=CN = *.cse.iitb.ac.in
+issuer=C = US, O = DigiCert Inc, OU = www.digicert.com, CN = RapidSSL TLS RSA CA G1
+---
+No client certificate CA names sent
+Peer signing digest: SHA256
+Peer signature type: RSA-PSS
+Server Temp Key: X25519, 253 bits
+---
+SSL handshake has read 3475 bytes and written 413 bytes
+Verification: OK
+---
+New, TLSv1.2, Cipher is ECDHE-RSA-AES256-GCM-SHA384
+Server public key is 2048 bit
+Secure Renegotiation IS supported
+Compression: NONE
+Expansion: NONE
+No ALPN negotiated
+SSL-Session:
+    Protocol  : TLSv1.2
+    Cipher    : ECDHE-RSA-AES256-GCM-SHA384
+    Session-ID: 09069B9A2A23AFA1FAC92EAA2D8E260FE0F7D9C1C394132408260BA572074DBD
+    Session-ID-ctx: 
+    Master-Key: 8AC26FAE46F46AEB78CA292EA1D2D7B910076CA9F2D65589CE224F2BE39EAFD88D1718FB10B97396CCBB6C94E1F5F56E
+    PSK identity: None
+    PSK identity hint: None
+    SRP username: None
+    TLS session ticket lifetime hint: 300 (seconds)
+    TLS session ticket:
+    0000 - 9a 73 24 79 11 1d 0a b6-cb 60 b9 20 7e f6 de c8   .s$y.....`. ~...
+    0010 - 4b 1a bf 61 5f 52 0f 6c-a6 e2 80 ed 5e 3e 72 05   K..a_R.l....^>r.
+    0020 - 43 a4 07 be a8 a6 a6 19-57 d7 de 68 e9 75 49 c0   C.......W..h.uI.
+    0030 - 85 ea 0c 54 db 69 3a 3b-c2 6d e8 d0 a5 de 0e 1b   ...T.i:;.m......
+    0040 - 4c 1c 9b da be 3b c3 cc-aa dc 63 f7 41 7e db 46   L....;....c.A~.F
+    0050 - 6a a7 e5 6f d1 57 e3 85-21 ac 77 f0 5a e4 a3 ef   j..o.W..!.w.Z...
+    0060 - da 74 f7 ea 84 1d 60 20-13 83 fb 06 dd ba 31 a8   .t....` ......1.
+    0070 - 82 4c 26 81 c0 d2 ba a6-1e d4 34 96 2d bf d7 dd   .L&.......4.-...
+    0080 - 0e f2 98 64 af 08 79 2b-3d ee 38 7f 25 26 dd 83   ...d..y+=.8.%&..
+    0090 - a4 ad 8c 9a d6 e0 40 70-86 2b b7 a7 56 a7 5c 0d   ......@p.+..V.\.
+    00a0 - ce e1 1e 20 d1 8c 12 a1-ce 7c b3 c9 42 de 1f be   ... .....|..B...
+    00b0 - 59 59 7f a5 45 6e 94 63-a9 25 c3 86 dd b9 74 2f   YY..En.c.%....t/
+    00c0 - 76 a7 82 80 70 9a 6d ed-4b 15 4b 9c ef ef f0 52   v...p.m.K.K....R
+
+    Start Time: 1761847056
+    Timeout   : 7200 (sec)
+    Verify return code: 0 (ok)
+    Extended master secret: yes
+---
+HTTP/1.1 400 Bad Request
+Server: nginx
+Date: Thu, 30 Oct 2025 17:57:39 GMT
+Content-Type: text/html
+Content-Length: 166
+Connection: close
+
+<html>
+<head><title>400 Bad Request</title></head>
+<body bgcolor="white">
+<center><h1>400 Bad Request</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>

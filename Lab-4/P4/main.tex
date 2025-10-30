@@ -1,0 +1,130 @@
+\section{Challenge 4: EdDSA Variants}
+
+\subsection{Challenge Description}
+The goal is to exploit two custom, insecure variants of the EdDSA signature scheme. EdDSA is based on the Schnorr signature scheme, which has a different structure from ECDSA. We need to figure out the flaw in each variant to forge a signature for a server-provided challenge message.
+
+\subsection{Analysis}
+A standard Schnorr-like signature $(R, s)$ is created with a private key $d$ and a public key $P = d \times G$.
+\begin{itemize}
+    \item $r$ = a secret nonce (in EdDSA, this is deterministically derived from the private key and the message)
+    \item $R = r \times G$
+    \item $h = \text{hash}(R.x || P.x || \text{message})$
+    \item $s = (r + h \cdot d) \pmod{n}$
+\end{itemize}
+Verification involves checking if $s \times G = R + h \times P$. This works because:
+$$s \times G = (r + h \cdot d) \times G = (r \times G) + (h \cdot d \times G) = R + h \times (d \times G) = R + h \times P$$
+
+The security of this scheme relies on $r$ (the nonce) and $d$ (the private key) remaining secret.
+
+\subsubsection*{Variant 1: Deterministic Public Nonce}
+The server's first variant implements the following signing logic:
+\begin{lstlisting}[language=Python]
+def eddsa_variant1_sign(msg):
+    q = G.order()
+    # Flaw: `r' is computed from public information!
+    r = int(hashlib.sha256(msg + str(VARIANT1_PUBKEY.x()).encode()).hexdigest(), base=16) % q
+    R = r * G
+    h = int(hashlib.sha256(str(R.x()).encode() + str(VARIANT1_PUBKEY.x()).encode() + msg).hexdigest(), base=16) % q
+    s = (r + h * VARIANT1_PRIVKEY) % q
+    return R, s
+\end{lstlisting}
+\textbf{The Flaw:} The nonce $r$ is calculated using only the message and the public key, both of which we (the attacker) know. This means $r$ is not secret. \\
+
+\textbf{The Exploit:}
+\begin{enumerate}
+    \item We ask the server to sign any message, $m$. The server returns a valid signature $(R, s)$.
+    \item We can now compute the exact same nonce $r$ that the server used:
+    \[ r_{\text{rec}} = \text{hash}(m || \text{PublicKey.x}) \pmod{n} \]
+    \item We can also compute the hash $h$ that the server used:
+    \[ h_{\text{rec}} = \text{hash}(R.x || \text{PublicKey.x} || m) \pmod{n} \]
+    \item Now we look at the signature equation: $s = (r + h \cdot d) \pmod{n}$.
+    \item We have $s$ (from server), $r_{\text{rec}}$, and $h_{\text{rec}}$. The only unknown is the private key $d$.
+    \item We rearrange the equation to solve for $d$:
+    \begin{align*}
+        s - r_{\text{rec}} &= h_{\text{rec}} \cdot d \pmod{n} \\
+        d &= (s - r_{\text{rec}}) \cdot (h_{\text{rec}})^{-1} \pmod{n}
+    \end{align*}
+\end{enumerate}
+After finding the modular inverse of $h_{\text{rec}}$, we can calculate the private key $d$. With the private key, we can sign any message by perfectly mimicking the server's \texttt{eddsa\_variant1\_sign} function. \\
+
+The solution script does exactly this:
+\begin{lstlisting}[language=Python]
+# Recompute `r' and `h' just like the server did
+r_rec = int(hashlib.sha256(msg_for_key_recovery + ...).hexdigest(), 16) % order
+h_rec = int(hashlib.sha256(str(R_oracle.x()).encode() + ...).hexdigest(), 16) % order
+
+# Solve for the private key
+h_inv = inverse(h_rec, order)
+VARIANT1_PRIVKEY = ((s_oracle - r_rec) * h_inv) % order
+
+# ... Then forge the signature for the challenge message ...
+r_forge = int(hashlib.sha256(challenge_msg_1 + ...).hexdigest(), 16) % order
+R = r_forge * G
+h_forge = int(hashlib.sha256(str(R.x()).encode() + ...).hexdigest(), 16) % order
+s = (r_forge + h_forge * VARIANT1_PRIVKEY) % order
+\end{lstlisting}
+
+\subsubsection*{Variant 2: Colliding Nonce (Nonce Reuse)}
+The server's second variant has a different flaw:
+\begin{lstlisting}[language=Python]
+def eddsa_variant2_sign(msg):
+    q = G.order()
+    # Flaw: `r' only depends on the *first half* of the message!
+    r = int(hashlib.sha256(msg[:len(msg)//2] + str(VARIANT2_PRIVKEY).encode()).hexdigest(), base=16) % q
+    R = r * G
+    h = int(hashlib.sha256(str(R.x()).encode() + ... + msg).hexdigest(), base=16) % q
+    s = (r + h * VARIANT2_PRIVKEY) % q
+    return R, s
+\end{lstlisting}
+\textbf{The Flaw:} The nonce $r$ is derived from the private key (which is good), but it only uses the \textit{first half} of the message. If we submit two different messages that share the same first half, the server will unknowingly compute the \textit{exact same nonce $r$} for both. This is a classic nonce reuse attack, identical to the one in Challenge 3. \\
+
+\textbf{The Exploit:}
+\begin{enumerate}
+    \item We create two messages, $m_A$ and $m_B$, that have the same first half but different second halves. (e.g., \texttt{`A'*50 + '1'} and \texttt{`A'*50 + `2'}).
+    \item We get their signatures from the server: $(R, s_A)$ and $(R, s_B)$.
+    \item Because $r$ is the same for both, $R = r \times G$ will also be identical.
+    \item We now have two equations, where $d$ is the private key:
+    \begin{align*}
+        s_A &= (r + h_A \cdot d) \pmod{n} \\
+        s_B &= (r + h_B \cdot d) \pmod{n}
+    \end{align*}
+    \item We can compute $h_A$ and $h_B$ ourselves, as they depend on the full (and different) messages.
+    \item We subtract one equation from the other to eliminate $r$:
+    \begin{align*}
+        s_A - s_B &= (r + h_A \cdot d) - (r + h_B \cdot d) \pmod{n} \\
+        s_A - s_B &= (h_A - h_B) \cdot d \pmod{n}
+    \end{align*}
+    \item We rearrange to solve for $d$:
+    \[ d = (s_A - s_B) \cdot (h_A - h_B)^{-1} \pmod{n} \]
+\end{enumerate}
+This gives us the private key for Variant 2. The solution script implements this:
+\begin{lstlisting}[language=Python]
+# Calculate the `h' value for each signature
+h_A = int(hashlib.sha256(str(R_A.x())... + msgs[0].encode())...) % order
+h_B = int(hashlib.sha256(str(R_B.x())... + msgs[1].encode())...) % order
+
+# Solve for the private key
+s_diff = s_A - s_B
+h_diff = h_A - h_B
+h_diff_inv = inverse(h_diff, order)
+VARIANT2_PRIVKEY = (s_diff * h_diff_inv) % order
+\end{lstlisting}
+To forge the signature, we must use our recovered private key $d$ and follow the server's flawed nonce logic:
+\begin{lstlisting}[language=Python]
+# ... Then forge the signature for the challenge message ...
+msg_half = challenge_msg_2[:len(challenge_msg_2)//2]
+r_forge_2 = int(hashlib.sha256(msg_half + str(VARIANT2_PRIVKEY).encode())...) % order
+R = r_forge_2 * G
+h_forge_2 = int(hashlib.sha256(str(R.x()).encode() + ... + challenge_msg_2)...) % order
+s = (r_forge_2 + h_forge_2 * VARIANT2_PRIVKEY) % order
+\end{lstlisting}
+
+\subsection{Flag}
+After forging both signatures successfully, the server provides the flag.
+
+% \begin{lstlisting}
+% cs409m{3dd54_g0t_m3_t4lk1ng_n0nc353nc3}
+% \end{lstlisting}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{3dd54\_g0t\_m3\_t4lk1ng\_n0nc353nc3\}}}}
+\end{center}

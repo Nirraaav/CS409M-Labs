@@ -1,0 +1,61 @@
+\section{Challenge 2: Is This Certified?}
+
+% cs409m{RapidSSL_TLS_RSA_CA_G1}
+
+\subsection{Challenge Description}
+The goal was to find the identity of the digital certifier for the website \texttt{https://www.cse.iitb.ac.in}. The flag is the Canonical Name (CN) of the issuer, enclosed in \texttt{cs409m\{\dots\}} and with spaces replaced by underscores.
+
+\subsection{Analysis}
+This challenge deals with HTTPS and the underlying TLS/SSL certificate system. When you connect to a secure website (using \texttt{https://}), the server presents a digital certificate to prove its identity. This certificate is "signed" or "issued" by a trusted third party known as a Certificate Authority (CA). This creates a "chain of trust." We needed to inspect the certificate for \texttt{www.cse.iitb.ac.in} to find out which CA issued it. The \texttt{openssl} toolkit provides a "swiss-army-knife" client (\texttt{s\_client}) that can connect to any SSL/TLS server and display the handshake information, including the full certificate chain.
+
+\subsection{Solution}
+We use the \texttt{s\_client} command to connect to the server on the standard HTTPS port (443).
+
+\begin{lstlisting}[language=bash]
+openssl s_client -connect www.cse.iitb.ac.in:443
+\end{lstlisting}
+
+This command outputs a large amount of information, but the most relevant part is the "Certificate chain" at the very beginning:
+
+\begin{lstlisting}
+Certificate chain
+ 0 s:CN = *.cse.iitb.ac.in
+   i:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = RapidSSL TLS RSA CA G1
+ 1 s:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = RapidSSL TLS RSA CA G1
+   i:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = DigiCert Global Root G2
+---
+\end{lstlisting}
+
+In this output:
+\begin{itemize}
+    \item \texttt{0} represents the server's own certificate (the "leaf" certificate).
+    \item \texttt{s:} stands for Subject. This is who the certificate is for (e.g., \texttt{CN = *.cse.iitb.ac.in}).
+    \item \texttt{i:} stands for Issuer. This is who signed/certified the \texttt{Subject} certificate.
+\end{itemize}
+
+We are interested in the issuer of the server's certificate (line \texttt{0}). The issuer line is: \\
+
+\texttt{i:C = US, O = DigiCert Inc, OU = www.digicert.com, CN = RapidSSL TLS RSA CA G1} \\
+
+The challenge asks for the **Canonical Name (CN)** of the issuer. From the line above, we can see the CN is:
+\texttt{RapidSSL TLS RSA CA G1}
+
+\subsection{Command Breakdown:}
+\begin{itemize}
+    \item \texttt{openssl s\_client}: This invokes the SSL/TLS client component of OpenSSL.
+    \item \texttt{-connect www.cse.iitb.ac.in:443}: This tells the client to establish a connection to the server \texttt{www.cse.iitb.ac.in} on port \texttt{443}. Port 443 is the standard port for HTTPS traffic.
+\end{itemize}
+(Note: Sending no data after connecting, as we did, often results in a 400 Bad Request, which is perfectly fine. We only needed the certificate information from the handshake, not to actually load the webpage.)
+
+\subsection{Flag}
+To get the flag, we take the issuer's CN, replace spaces with underscores, and wrap it in \texttt{cs409m\{\dots\}}. \\
+
+Issuer CN: \texttt{RapidSSL TLS RSA CA G1} \\
+
+Flag:
+% \begin{lstlisting}
+% cs409m{RapidSSL_TLS_RSA_CA_G1}
+% \end{lstlisting}
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{RapidSSL\_TLS\_RSA\_CA\_G1\}}}}
+\end{center}

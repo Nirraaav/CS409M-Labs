@@ -1,0 +1,51 @@
+\section{Challenge 1: Public Encryption}
+
+We were provided with three files:
+\begin{itemize}
+    \item \texttt{pub.pem}: An RSA public key.
+    \item \texttt{priv.pem}: The corresponding RSA private key.
+    \item \texttt{cipher.bin}: A binary file containing the encrypted flag.
+\end{itemize}
+
+The challenge stated that the flag was encrypted using the public key with \textbf{RSA-OAEP} padding. Our goal was to decrypt \texttt{cipher.bin} to recover the flag.
+
+\subsection{Analysis}
+
+This challenge is a straightforward application of public-key (asymmetric) cryptography. In an asymmetric system like RSA:
+\begin{enumerate}
+    \item Data encrypted with a \textbf{public key} can \textit{only} be decrypted with the corresponding \textbf{private key}.
+    \item Data signed with a \textbf{private key} can be verified with the corresponding \textbf{public key}.
+\end{enumerate}
+
+Since the flag was encrypted \textit{with the public key} (\texttt{pub.pem}), we knew we had to use the \textit{private key} (\texttt{priv.pem}) to decrypt it. \\
+
+The most important detail was the padding scheme: \textbf{RSA-OAEP} (Optimal Asymmetric Encryption Padding). This is a modern, secure padding scheme that adds randomness to the message before encryption, preventing several types of attacks. If we didn't specify this, a decryption tool might default to an older, incompatible padding and fail.
+
+\subsection{Solution}
+
+The standard command-line tool for cryptographic operations is \texttt{openssl}. We used the \texttt{pkeyutl} (Public Key Utility) command, which is designed for these kinds of operations.
+
+Here is the one-line command to solve the challenge:
+
+\begin{lstlisting}[language=bash]
+openssl pkeyutl -decrypt -pkeyopt rsa_padding_mode:oaep -inkey priv.pem < cipher.bin
+\end{lstlisting}
+
+\subsubsection{Command Breakdown:}
+\begin{itemize}
+    \item \texttt{openssl pkeyutl}: We are using the public key utility from the OpenSSL toolkit.
+    \item \texttt{-decrypt}: This flag tells the utility that we want to perform a decryption operation.
+    \item \texttt{-pkeyopt rsa\_padding\_mode:oaep}: This is the most critical part. We are setting a "public key option" (\texttt{-pkeyopt}) to explicitly specify that the \texttt{rsa\_padding\_mode} is \texttt{oaep}. This matches the padding used during encryption.
+    \item \texttt{-inkey priv.pem}: We specify the input key to use for the operation. Since we are decrypting, this must be our private key.
+    \item \texttt{< cipher.bin}: We use shell redirection to pipe the raw contents of our ciphertext file (\texttt{cipher.bin}) as standard input to the \texttt{openssl} command.
+\end{itemize}
+
+Running this command successfully decrypted the data and printed the flag directly to our terminal.
+
+\subsection{Flag}
+
+We obtained the following flag:
+
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{r54\_043p\_3t\_0p3n\_55l\}}}}
+\end{center}

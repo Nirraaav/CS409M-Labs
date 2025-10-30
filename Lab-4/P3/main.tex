@@ -1,0 +1,100 @@
+\section{Challenge 3: ECDSA Nonce Reuse}
+
+\subsection{Challenge Description}
+The goal is to exploit a critical flaw in an ECDSA implementation. The server signs two different messages using the exact same nonce (a "number used once"). We are given the two messages and their corresponding signatures. Using this, we must recover the secret nonce $k$ and, more importantly, the server's private key $d$.
+
+\subsection{Analysis}
+This is a classic attack against ECDSA. The security of ECDSA relies absolutely on the fact that the nonce $k$ is unique, random, and secret for every single signature. If $k$ is ever reused, the private key is not just weakened, it is completely exposed. \\
+
+Let's look at the math. An ECDSA signature $(r, s)$ is calculated as follows:
+\begin{itemize}
+    \item $h = \text{hash}(\text{message})$ (converted to an integer)
+    \item $n$ = The order of the curve's generator point $G$
+    \item $d$ = The private key (a secret integer)
+    \item $k$ = The secret nonce (a random integer)
+\end{itemize}
+
+The signature components $r$ and $s$ are:
+\begin{enumerate}
+	\item $r = (k \times G).x \pmod{n}$
+	\item $s = k^{-1} (h + r \cdot d) \pmod{n}$
+\end{enumerate}
+
+\textbf{The Flaw:}
+The server uses the same $k$ for two different messages, $m_1$ and $m_2$. This means we get two signatures: $(r_1, s_1)$ and $(r_2, s_2)$. \\
+
+Since $r$ only depends on $k$ and $G$, and both are the same for both signatures, we know that $r_1 = r_2$. We can just call this $r$. \\
+
+Now we have two equations and two unknowns ($k$ and $d$):
+\begin{align*}
+    s_1 &= k^{-1} (h_1 + r \cdot d) \pmod{n} \\
+    s_2 &= k^{-1} (h_2 + r \cdot d) \pmod{n}
+\end{align*}
+
+Let's rearrange them to solve for $k$.
+\begin{align*}
+    k \cdot s_1 &= (h_1 + r \cdot d) \pmod{n} \quad \text{(1)} \\
+    k \cdot s_2 &= (h_2 + r \cdot d) \pmod{n} \quad \text{(2)}
+\end{align*}
+
+Now, we can subtract equation (2) from equation (1):
+\begin{align*}
+    k \cdot s_1 - k \cdot s_2 &= (h_1 + r \cdot d) - (h_2 + r \cdot d) \pmod{n} \\
+    k(s_1 - s_2) &= h_1 - h_2 \pmod{n}
+\end{align*}
+
+We can now isolate $k$ (the nonce):
+\[ k = (h_1 - h_2)(s_1 - s_2)^{-1} \pmod{n} \]
+
+We can calculate $h_1$, $h_2$, $s_1$, and $s_2$ from the server's output. We can find the modular inverse $(s_1 - s_2)^{-1}$ using the Extended Euclidean Algorithm (or a library function). This directly gives us the secret nonce $k$. \\
+
+\textbf{Recovering the Private Key:}
+Now that we have $k$, we can go back to either equation (1) or (2) to solve for $d$. Let's use (1):
+\begin{align*}
+    k \cdot s_1 &= h_1 + r \cdot d \pmod{n} \\
+    r \cdot d &= k \cdot s_1 - h_1 \pmod{n}
+\end{align*}
+
+Now we isolate $d$ (the private key):
+\[ d = (k \cdot s_1 - h_1)r^{-1} \pmod{n} \]
+
+We have $k$, $s_1$, $h_1$, and $r$. We can find $r^{-1}$ just as we did before. This gives us the server's private key, $d$.
+
+\subsection{Solution}
+The provided \texttt{solution.py} script performs exactly this mathematical attack.
+
+\begin{enumerate}
+    \item It connects to the server and parses the two messages ($m_1, m_2$) and the two signatures ($r_1, s_1, r_2, s_2$).
+    \item It gets the curve parameters (specifically the order $n$) from \texttt{ecdsa.SECP256k1}.
+    \item It hashes the messages to get $h_1$ and $h_2$.
+    \item It calculates the nonce $k$ using the formula we derived:
+\end{enumerate}
+\begin{lstlisting}[language=python]
+# Recover the nonce k
+# k = (h1 - h2) * modInverse(s1 - s2) mod order
+s_diff = s_1 - s_2
+h_diff = h1 - h2
+s_diff_inv = inverse(s_diff, order)
+nonce_rec = (h_diff * s_diff_inv) % order
+\end{lstlisting}
+\begin{enumerate}
+    \setcounter{enumi}{4}
+    \item It uses the recovered nonce \texttt{nonce\_rec} to calculate the private key $d$:
+\end{enumerate}
+\begin{lstlisting}[language=python]
+# Recover the private key using the recovered nonce k
+# private_key = (s1 * k - h1) * modInverse(r1) mod order
+r_inv = inverse(r_1, order)
+privkey_rec = ((s_1 * nonce_rec - h1) * r_inv) % order
+\end{lstlisting}
+\begin{enumerate}
+    \setcounter{enumi}{5}
+    \item It sends these two recovered values (\texttt{nonce\_rec} and \texttt{privkey\_rec}) back to the server, which verifies them and returns the flag.
+\end{enumerate}
+
+\subsection{Flag}
+After sending the correct nonce and private key, the server provides the flag.
+
+\begin{center}
+\boxed{\textbf{\texttt{cs409m\{n0nc3\_5h0uld\_b3\_u53d\_0nc3\}}}}
+\end{center}

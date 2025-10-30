@@ -48,7 +48,7 @@ VARIANT1_PUBKEY = tuple_to_point(eval(recvline().strip()))
 # Enter the five message (str) you want to get signed in the list 'msgs'
 
 # We only need one signature to recover the key in Variant 1.
-msgs = ["get_key_1", "dummy2", "dummy3", "dummy4", "dummy5"]
+msgs = ["get_key_1", "something2", "something3", "something4", "something5"]
 # ===== YOUR CODE ABOVE =====
 
 assert len(msgs) == 5
@@ -116,7 +116,7 @@ VARIANT2_PUBKEY = tuple_to_point(eval(recvline().strip()))
 # We need two signatures for messages with the same first half to exploit nonce reuse.
 msgA = 'A' * 50 + '1'
 msgB = 'A' * 50 + '2'
-msgs = [msgA, msgB, "dummy3", "dummy4", "dummy5"]
+msgs = [msgA, msgB, "something3", "something4", "something5"]
 # ===== YOUR CODE ABOVE =====
 
 assert len(msgs) == 5

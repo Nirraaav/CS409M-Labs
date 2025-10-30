@@ -100,3 +100,4 @@ if __name__ == '__main__':
     
     print("Congratulations! You have passed the trials!")
     print(f"The flag is: {FLAG}")
+                
