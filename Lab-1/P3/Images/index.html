@@ -249,6 +249,8 @@ body {
 .sb-item .svg-icon { flex: none; width: 17px; height: 17px; }
 .sb-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.window.no-sidebar .sidebar { display: none; }
+
 .content { flex: 1; min-width: 0; }
 
 /* ---------- items ---------- */
@@ -390,7 +392,7 @@ body {
 @media (max-width: 780px) {
   body { padding: 0; }
   .window { min-height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
-  .sidebar, .hint { display: none; }
+  .sidebar, .hint, #sidebar-btn { display: none; }
 }
 @media (max-width: 480px) {
   [data-view="list"] .listhead, [data-view="list"] .item a { grid-template-columns: 24px minmax(0, 1fr) 88px; }
@@ -402,6 +404,7 @@ body {
 <h1 class="sr-only">Images</h1>
 <div class="window">
 <header class="headerbar">
+<button class="btn" type="button" id="sidebar-btn" aria-pressed="true" aria-label="Toggle sidebar" title="Toggle sidebar (F9)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2"/><path d="M6.4 2.8v10.4"/></svg></button>
 <div class="linked"><a class="btn" href="../index.html" aria-label="Back" title="Back"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></a><button class="btn" type="button" disabled aria-label="Forward"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button></div>
 <nav class="pathbar" aria-label="Location"><a href="../../../index.html">Labs</a><span class="sep">/</span><a href="../../index.html">Lab-1</a><span class="sep">/</span><a href="../index.html">P3</a><span class="sep">/</span><span class="current" aria-current="page">Images</span></nav>
 <div class="hb-end"><button class="btn" type="button" id="search-btn" aria-expanded="false" aria-label="Search this folder" title="Search (Ctrl+F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="m10.6 10.6 3.2 3.2"/></svg></button><div class="linked"><button class="btn active" type="button" data-set-view="grid" aria-pressed="true" aria-label="Icon view" title="Icon view"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1.3"/><rect x="9" y="2" width="5" height="5" rx="1.3"/><rect x="2" y="9" width="5" height="5" rx="1.3"/><rect x="9" y="9" width="5" height="5" rx="1.3"/></svg></button><button class="btn" type="button" data-set-view="list" aria-pressed="false" aria-label="List view" title="List view"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="2.4" height="2.4" rx=".8"/><rect x="6" y="3.4" width="8" height="1.6" rx=".8"/><rect x="2" y="6.8" width="2.4" height="2.4" rx=".8"/><rect x="6" y="7.2" width="8" height="1.6" rx=".8"/><rect x="2" y="10.6" width="2.4" height="2.4" rx=".8"/><rect x="6" y="11" width="8" height="1.6" rx=".8"/></svg></button></div></div>
@@ -416,7 +419,7 @@ body {
 <main class="content" id="content" data-view="grid">
 <div class="listhead"><span></span><span>Name</span><span>Size</span><span>Modified</span></div>
 <ul class="items">
-<li class="item file" data-name="output.png"><a href="output.png" title="output.png — 22.8 kB — 11 Aug 2025  21:14"><span class="icon thumb" style="--type:var(--c-pink)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PNG</span><img src="output.png" alt="" loading="lazy" onerror="this.remove()"></span><span class="label">output.png</span><span class="meta size">22.8 kB</span><span class="meta date">11 Aug 2025  21:14</span></a></li>
+<li class="item file" data-name="output.png"><a href="output.png" title="output.png — 22.8 kB — 11 Aug 2025  21:14"><span class="icon thumb" style="--type:var(--c-pink)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PNG</span><img src="data:image/webp;base64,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" alt="" width="128" height="128" decoding="async" onerror="this.remove()"></span><span class="label">output.png</span><span class="meta size">22.8 kB</span><span class="meta date">11 Aug 2025  21:14</span></a></li>
 </ul>
 <div class="placeholder" id="no-match" hidden><svg class="svg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="m10.6 10.6 3.2 3.2"/></svg><strong>No results found</strong><span>Try a different search.</span></div>
 </main>
@@ -452,6 +455,20 @@ body {
     var saved = localStorage.getItem('index-view');
     if (saved === 'grid' || saved === 'list') setView(saved, false);
   } catch (e) {}
+
+  var win = document.querySelector('.window');
+  var sidebarBtn = document.getElementById('sidebar-btn');
+  function setSidebar(shown, remember) {
+    win.classList.toggle('no-sidebar', !shown);
+    if (sidebarBtn) sidebarBtn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+    if (remember) { try { localStorage.setItem('index-sidebar', shown ? 'on' : 'off'); } catch (e) {} }
+  }
+  function toggleSidebar() { setSidebar(win.classList.contains('no-sidebar'), true); }
+  if (sidebarBtn) sidebarBtn.addEventListener('click', toggleSidebar);
+  try { if (localStorage.getItem('index-sidebar') === 'off') setSidebar(false, false); } catch (e) {}
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'F9') { e.preventDefault(); toggleSidebar(); }
+  });
 
   if (!box) return;
 

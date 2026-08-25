@@ -249,6 +249,8 @@ body {
 .sb-item .svg-icon { flex: none; width: 17px; height: 17px; }
 .sb-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.window.no-sidebar .sidebar { display: none; }
+
 .content { flex: 1; min-width: 0; }
 
 /* ---------- items ---------- */
@@ -390,7 +392,7 @@ body {
 @media (max-width: 780px) {
   body { padding: 0; }
   .window { min-height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
-  .sidebar, .hint { display: none; }
+  .sidebar, .hint, #sidebar-btn { display: none; }
 }
 @media (max-width: 480px) {
   [data-view="list"] .listhead, [data-view="list"] .item a { grid-template-columns: 24px minmax(0, 1fr) 88px; }
@@ -402,6 +404,7 @@ body {
 <h1 class="sr-only">P4</h1>
 <div class="window">
 <header class="headerbar">
+<button class="btn" type="button" id="sidebar-btn" aria-pressed="true" aria-label="Toggle sidebar" title="Toggle sidebar (F9)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2"/><path d="M6.4 2.8v10.4"/></svg></button>
 <div class="linked"><a class="btn" href="../index.html" aria-label="Back" title="Back"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></a><button class="btn" type="button" disabled aria-label="Forward"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button></div>
 <nav class="pathbar" aria-label="Location"><a href="../../index.html">Labs</a><span class="sep">/</span><a href="../index.html">Lab-2</a><span class="sep">/</span><span class="current" aria-current="page">P4</span></nav>
 <div class="hb-end"><button class="btn" type="button" id="search-btn" aria-expanded="false" aria-label="Search this folder" title="Search (Ctrl+F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="m10.6 10.6 3.2 3.2"/></svg></button><div class="linked"><button class="btn active" type="button" data-set-view="grid" aria-pressed="true" aria-label="Icon view" title="Icon view"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5" rx="1.3"/><rect x="9" y="2" width="5" height="5" rx="1.3"/><rect x="2" y="9" width="5" height="5" rx="1.3"/><rect x="9" y="9" width="5" height="5" rx="1.3"/></svg></button><button class="btn" type="button" data-set-view="list" aria-pressed="false" aria-label="List view" title="List view"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="2.4" height="2.4" rx=".8"/><rect x="6" y="3.4" width="8" height="1.6" rx=".8"/><rect x="2" y="6.8" width="2.4" height="2.4" rx=".8"/><rect x="6" y="7.2" width="8" height="1.6" rx=".8"/><rect x="2" y="10.6" width="2.4" height="2.4" rx=".8"/><rect x="6" y="11" width="8" height="1.6" rx=".8"/></svg></button></div></div>
@@ -416,7 +419,7 @@ body {
 <main class="content" id="content" data-view="grid">
 <div class="listhead"><span></span><span>Name</span><span>Size</span><span>Modified</span></div>
 <ul class="items">
-<li class="item file" data-name="flag.png"><a href="flag.png" title="flag.png — 211.7 kB — 07 Sep 2025  16:42"><span class="icon thumb" style="--type:var(--c-pink)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PNG</span><img src="flag.png" alt="" loading="lazy" onerror="this.remove()"></span><span class="label">flag.png</span><span class="meta size">211.7 kB</span><span class="meta date">07 Sep 2025  16:42</span></a></li>
+<li class="item file" data-name="flag.png"><a href="flag.png" title="flag.png — 211.7 kB — 07 Sep 2025  16:42"><span class="icon thumb" style="--type:var(--c-pink)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PNG</span><img src="data:image/webp;base64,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" alt="" width="128" height="128" decoding="async" onerror="this.remove()"></span><span class="label">flag.png</span><span class="meta size">211.7 kB</span><span class="meta date">07 Sep 2025  16:42</span></a></li>
 <li class="item file" data-name="main.py"><a href="main.py" title="main.py — 3.0 kB — 03 Sep 2025  18:45"><span class="icon" style="--type:var(--c-yellow)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PY</span></span><span class="label">main.py</span><span class="meta size">3.0 kB</span><span class="meta date">03 Sep 2025  18:45</span></a></li>
 <li class="item file" data-name="server.py"><a href="server.py" title="server.py — 925 B — 03 Sep 2025  18:52"><span class="icon" style="--type:var(--c-yellow)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PY</span></span><span class="label">server.py</span><span class="meta size">925 B</span><span class="meta date">03 Sep 2025  18:52</span></a></li>
 <li class="item file" data-name="solution_template.py"><a href="solution_template.py" title="solution_template.py — 2.1 kB — 07 Sep 2025  00:07"><span class="icon" style="--type:var(--c-yellow)"><svg class="svg-icon" viewBox="0 0 52 64" aria-hidden="true"><path fill="var(--page)" stroke="var(--edge)" d="M4.5 6.5a4 4 0 0 1 4-4h22l17 17v38a4 4 0 0 1-4 4h-35a4 4 0 0 1-4-4z"/><path fill="var(--page-fold)" d="M30.5 2.5l17 17H34.5a4 4 0 0 1-4-4z"/><rect x="4.5" y="38" width="43" height="15" rx="1.5" fill="var(--type)"/></svg><span class="ext">PY</span></span><span class="label">solution_template.py</span><span class="meta size">2.1 kB</span><span class="meta date">07 Sep 2025  00:07</span></a></li>
@@ -455,6 +458,20 @@ body {
     var saved = localStorage.getItem('index-view');
     if (saved === 'grid' || saved === 'list') setView(saved, false);
   } catch (e) {}
+
+  var win = document.querySelector('.window');
+  var sidebarBtn = document.getElementById('sidebar-btn');
+  function setSidebar(shown, remember) {
+    win.classList.toggle('no-sidebar', !shown);
+    if (sidebarBtn) sidebarBtn.setAttribute('aria-pressed', shown ? 'true' : 'false');
+    if (remember) { try { localStorage.setItem('index-sidebar', shown ? 'on' : 'off'); } catch (e) {} }
+  }
+  function toggleSidebar() { setSidebar(win.classList.contains('no-sidebar'), true); }
+  if (sidebarBtn) sidebarBtn.addEventListener('click', toggleSidebar);
+  try { if (localStorage.getItem('index-sidebar') === 'off') setSidebar(false, false); } catch (e) {}
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'F9') { e.preventDefault(); toggleSidebar(); }
+  });
 
   if (!box) return;
 
